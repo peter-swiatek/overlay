@@ -89,8 +89,10 @@ export class StandingsTracker {
   /** The track's sector starts (validated); null without sector data. */
   private sectorStarts: number[] | null = null;
   private sectorLogs = new Map<number, SectorLog>();
-  /** Team events: every driver seen in each car this session, name -> iRating. */
-  private teamDrivers = new Map<number, Map<string, number>>();
+  /** Team events: per car, every driver seen in it this session with their rating and laps. */
+  private teamDrivers = new Map<number, Map<string, { iRating: number; laps: number }>>();
+  /** Team events: each car's completed laps at the last frame, to credit new laps to its driver. */
+  private teamLaps = new Map<number, number>();
 
   reset(): void {
     this.pit.clear();
@@ -108,20 +110,38 @@ export class StandingsTracker {
     this.sectorStarts = null;
     this.sectorLogs.clear();
     this.teamDrivers.clear();
+    this.teamLaps.clear();
   }
 
   /**
    * The rating a car races on. In a team event the sim reports only the driver in the car, but the
-   * result counts for the whole team, so the team's rating is the strength-of-field style average
-   * of every driver seen in that car this session. Otherwise the driver's own rating.
+   * result counts for the whole team: iRacing rates the team on each driver's iRating weighted by
+   * their share of the car's laps. New laps are credited to whoever is in the car when they are
+   * completed. Before anyone has completed a lap the driver in the car stands for the team.
+   * Outside team events, the driver's own rating.
    */
   private raceRating(car: Car, teamRacing: boolean): number | null {
     if (car.iRating === null || !(car.iRating > 0)) return null;
     if (!teamRacing) return car.iRating;
     let drivers = this.teamDrivers.get(car.carIdx);
     if (!drivers) this.teamDrivers.set(car.carIdx, (drivers = new Map()));
-    drivers.set(car.driverName ?? `#${car.carIdx}`, car.iRating);
-    return strengthOfField([...drivers.values()]);
+    const name = car.driverName ?? `#${car.carIdx}`;
+    const me = drivers.get(name) ?? { iRating: car.iRating, laps: 0 };
+    me.iRating = car.iRating;
+    const laps = car.lapsCompleted;
+    const prev = this.teamLaps.get(car.carIdx);
+    if (laps !== null && Number.isFinite(laps)) {
+      if (prev !== undefined && laps > prev) me.laps += laps - prev;
+      this.teamLaps.set(car.carIdx, laps);
+    }
+    drivers.set(name, me);
+    let weighted = 0;
+    let total = 0;
+    for (const d of drivers.values()) {
+      weighted += d.iRating * d.laps;
+      total += d.laps;
+    }
+    return total > 0 ? weighted / total : car.iRating;
   }
 
   /** New sector starts forget every car's sector log. */

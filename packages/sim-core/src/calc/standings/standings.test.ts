@@ -529,9 +529,9 @@ describe("projected iRating change", () => {
     expect(s.entries.every((e) => e.iRatingChange === null)).toBe(true);
   });
 
-  it("rates a team car on every driver who has driven it in a team event", () => {
-    // A 12-car endurance class. Our car (1) runs 8th; a 3000 driver started it and a 1600
-    // teammate is in it now. The sim only reports the driver in the car.
+  it("rates a team car on its drivers weighted by their share of the laps", () => {
+    // A 12-car endurance class. Our car (1) runs 8th: a 3000 driver did the first 30 laps, then a
+    // 1600 teammate took over and has done 10. The sim only reports the driver in the car.
     const field = (ourDriver: Partial<CarSpec>): CarSpec[] => [
       ...[2, 3, 4, 5, 6, 7, 8].map((i) => ({
         carIdx: i,
@@ -548,10 +548,16 @@ describe("projected iRating change", () => {
       })),
     ];
     const team = { teamRacing: true };
+    const starter = (laps: number) =>
+      field({ driverName: "Starter", iRating: 3000, lapsCompleted: laps });
+    const mate = (laps: number) =>
+      field({ driverName: "Teammate", iRating: 1600, lapsCompleted: laps });
     const t = new StandingsTracker();
-    t.next(mkState(field({ driverName: "Starter", iRating: 3000 }), team), mkInputs());
-    const s = t.next(mkState(field({ driverName: "Teammate", iRating: 1600 }), team), mkInputs());
-    const teamRating = strengthOfField([3000, 1600]) as number;
+    t.next(mkState(starter(0), team), mkInputs());
+    t.next(mkState(starter(30), team), mkInputs());
+    t.next(mkState(mate(30), team), mkInputs());
+    const s = t.next(mkState(mate(40), team), mkInputs());
+    const teamRating = (3000 * 30 + 1600 * 10) / 40;
     const expected = projectIRatingChanges(
       field({ iRating: teamRating }).map((c) => ({
         carIdx: c.carIdx,
@@ -561,13 +567,10 @@ describe("projected iRating change", () => {
     ).get(1);
     expect(expected).toBeDefined();
     expect(s?.entries.find((e) => e.carIdx === 1)?.iRatingChange).toBe(expected);
-    // Rated on the starter alone, the projected loss would be far bigger.
-    const solo = new StandingsTracker().next(
-      mkState(field({ driverName: "Starter", iRating: 3000 }), team),
-      mkInputs(),
-    );
+    // Rated on the driver in the car alone, the projection would be well off either way.
+    const solo = new StandingsTracker().next(mkState(starter(0), team), mkInputs());
     const soloChange = solo?.entries.find((e) => e.carIdx === 1)?.iRatingChange as number;
-    expect(soloChange).toBeLessThan((expected as number) - 20);
+    expect(soloChange).toBeLessThan((expected as number) - 10);
   });
 
   it("uses the current driver's own rating outside team events", () => {
