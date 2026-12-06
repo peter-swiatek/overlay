@@ -327,4 +327,27 @@ describe("LayoutSwitcher", () => {
       expect(store.ownOf("layout-2", "relative")?.common.opacityPct).toBe(35);
     });
   });
+
+  describe("hotkey actions", () => {
+    it("steps through layouts in page order, wrapping, and back to automatic", () => {
+      // Page order: layout-1 (iRacing), layout-2 (LMU), then the fallback last.
+      expect(switcher.state().activeId).toBe("default");
+      expect(switcher.step(1)).toBe("layout-1");
+      expect(switcher.step(1)).toBe("layout-2");
+      expect(switcher.step(-1)).toBe("layout-1");
+      expect(switcher.step(-1)).toBe("default");
+      switcher.setAutoSwitch(false);
+      switcher.setContext(ctx({ sim: "lmu" }));
+      expect(switcher.state().activeId).toBe("default");
+      expect(switcher.resumeAutomatic()).toBe("layout-2");
+      expect(switcher.state().autoSwitch).toBe(true);
+    });
+
+    it("a step while editing ends the edit first", () => {
+      switcher.beginEdit("layout-2");
+      switcher.step(1);
+      expect(switcher.state().editingId).toBeNull();
+      expect(editMode).toBe(false);
+    });
+  });
 });

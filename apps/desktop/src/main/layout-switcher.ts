@@ -299,6 +299,36 @@ export class LayoutSwitcher {
     return changed;
   }
 
+  /**
+   * Hotkeys: shows the next (1) or previous (-1) layout in the order the Layouts page lists them,
+   * wrapping around. Like a pick by hand it stays until the session context changes. Ends an
+   * edit first (keeping it). Returns the layout now on screen.
+   */
+  step(direction: 1 | -1): string {
+    const { store } = this.deps;
+    if (this.editing) this.endEdit(true);
+    const order = store.views().map((v) => v.id);
+    const at = order.indexOf(store.activeId);
+    const next = order[(at + direction + order.length) % order.length] ?? store.activeId;
+    this.activate(next);
+    return store.activeId;
+  }
+
+  /**
+   * Hotkeys: back to automatic. Turns automatic switching on (if it was off) and shows the layout
+   * that best matches the session now, dropping any pick by hand. Ends an edit first (keeping it).
+   * Returns the layout now on screen.
+   */
+  resumeAutomatic(): string {
+    const { store } = this.deps;
+    if (this.editing) this.endEdit(true);
+    store.setAutoSwitch(true);
+    this.tracker.reset();
+    if (!isEmptySimContext(this.context)) this.tracker.observe(this.context);
+    this.activate(pickLayout(store.list(), this.context, DEFAULT_LAYOUT_ID));
+    return store.activeId;
+  }
+
   /** Turning the switch on applies the best layout for the current context right away. */
   setAutoSwitch(on: boolean): void {
     const { store } = this.deps;
