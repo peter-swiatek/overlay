@@ -1,5 +1,6 @@
 import type { OverlayManifest } from "../contract";
 import { DRIVER_FIELD_IDS, driverFields, type DriverFieldId } from "../shared/fields";
+import { DRIVER_TAGS_TABLE_FIELD } from "../shared/driver-tags";
 import { HEADER_FIELD_OPTIONS } from "../shared/info";
 import { TABLE_OPTION_FIELDS } from "../shared/options";
 
@@ -84,6 +85,7 @@ export const relativeManifest: OverlayManifest = {
       default: true,
       help: "Driver name and Rel gap in one colour per car: red for a car that has lapped you or is lapping you, blue for a car you have lapped or are lapping, white on the same lap (lap colours in races only), muted while the car is in the pits.",
     },
+    DRIVER_TAGS_TABLE_FIELD,
     {
       key: "weather-header",
       label: "Weather header",

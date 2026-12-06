@@ -78,6 +78,7 @@ describe("manifest", () => {
       "sector-ticks": true,
       "player-label": true,
       "mark-lapped": true,
+      "driver-tags": "marker",
     });
   });
 });

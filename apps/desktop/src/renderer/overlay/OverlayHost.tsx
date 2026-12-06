@@ -9,6 +9,7 @@ import {
   type RowTones,
 } from "@overlay/overlays";
 import type { TelemetrySelector } from "@overlay/overlays";
+import type { DriverTagMap } from "@overlay/overlays/driver-tags";
 import { displayPrefsOf, type AppSettings } from "../../shared/app-settings-types";
 import { useTelemetry } from "../telemetry/useTelemetry";
 import { useTrackOutline } from "../telemetry/useTrackOutline";
@@ -18,6 +19,7 @@ import { cappedRateHz, hostView } from "./visibility";
 import { useReportTableMetrics } from "./tableMetrics";
 import { useAppSettings, useEditMode, useOverlaySettings } from "./useSettings";
 import { useMakeLogos } from "./useMakeLogos";
+import { useDriverTags } from "./useDriverTags";
 import { useTwitchChat } from "./useTwitchChat";
 import { useLeaderboardClassStep } from "./useLeaderboardClassStep";
 
@@ -43,9 +45,11 @@ function runtimeOf(
   makeLogos: Readonly<Record<string, string>>,
   rowTones: RowTones,
   leaderboardClassStep: number,
+  driverTags: DriverTagMap,
 ): OverlayRuntime {
   return {
     makeLogos,
+    driverTags,
     rowTones,
     useTelemetry: cappedTelemetry(module.manifest.rateHz, app.performance.telemetryRateHz),
     prefs: displayPrefsOf(app),
@@ -85,6 +89,7 @@ export function OverlayHost({
 }) {
   const theme = useApplyTheme();
   const makeLogos = useMakeLogos();
+  const driverTags = useDriverTags();
   const tokens = theme?.theme.tokens;
   const tones = useMemo(() => (tokens === undefined ? DARK_ROWS : rowTones(tokens)), [tokens]);
   const settings = useOverlaySettings(instanceId);
@@ -101,8 +106,11 @@ export function OverlayHost({
   }, [reduced]);
 
   const runtime = useMemo(
-    () => (app === null ? null : runtimeOf(app, module, editing, makeLogos, tones, classStep)),
-    [app, module, editing, makeLogos, tones, classStep],
+    () =>
+      app === null
+        ? null
+        : runtimeOf(app, module, editing, makeLogos, tones, classStep, driverTags),
+    [app, module, editing, makeLogos, tones, classStep, driverTags],
   );
 
   if (settings === null || app === null || runtime === null) return null;

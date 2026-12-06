@@ -27,6 +27,7 @@ import type { TelemetryEvent } from "../shared/telemetry-types";
 import type { IpcContext } from "./ipc/context";
 import { registerDeveloperIpc } from "./ipc/developer";
 import { registerDisplayIpc } from "./ipc/display";
+import { electronDriverTagsFileDeps, registerDriverTagsIpc } from "./ipc/driver-tags";
 import { registerHotkeysIpc } from "./ipc/hotkeys";
 import { registerLayoutIpc } from "./ipc/layouts";
 import { registerStreamingIpc } from "./ipc/streaming";
@@ -34,6 +35,8 @@ import { registerUpdateIpc, updateViewOf } from "./ipc/updates";
 import { overlaySizes, registerOverlayIpc } from "./ipc/overlays";
 import { registerTelemetryIpc, sourceViewOf } from "./ipc/telemetry";
 import { registerThemeIpc } from "./ipc/theme";
+import { DriverTagsStore } from "./driver-tags-store";
+import { SessionDrivers } from "./driver-tags-session";
 import { GamepadWindow } from "./gamepad-window";
 import { HotkeysService, runHotkeyAction } from "./hotkeys";
 import { HotkeysStore } from "./hotkeys-store";
@@ -127,6 +130,10 @@ let leaderboardClassStep = 0;
 let streaming: StreamingService | undefined;
 /** Stands in for a window in the telemetry manager: the browser sources' own subscription. */
 const STREAM_TAP_KEY = {};
+/** The Driver tags page's subscription (the drivers of the current session). */
+const TAGS_TAP_KEY = {};
+/** Rate of that subscription: the driver list barely changes. */
+const TAGS_TAP_HZ = 1;
 
 /** Advances the Leaderboard class cycle and tells every Leaderboard window. */
 function cycleLeaderboardClass(): void {
@@ -494,6 +501,37 @@ if (!app.requestSingleInstanceLock()) {
     manager.onShouldRaise = () => keeper.requestRaise();
     void keeper.start();
 
+    // Driver tags: driver-tags.json, its page, and the tag lookup pushed to every overlay.
+    const driverTags = new DriverTagsStore(join(userData, "driver-tags.json"));
+    const tagsTap = new TelemetryTap({
+      subscribe: (rateHz) => telemetry?.subscribe(TAGS_TAP_KEY, rateHz),
+      unsubscribe: () => telemetry?.forgetWindow(TAGS_TAP_KEY),
+      onFrame: (frame) => sessionDrivers.onFrame(frame),
+      setTimer: (fn, ms) => {
+        const timer = setTimeout(fn, ms);
+        return () => clearTimeout(timer);
+      },
+    });
+    const sessionDrivers = new SessionDrivers({
+      open: () => tagsTap.open(TAGS_TAP_HZ),
+      close: () => tagsTap.close(),
+      setTimer: (fn, ms) => {
+        const timer = setTimeout(fn, ms);
+        return () => clearTimeout(timer);
+      },
+    });
+    registerDriverTagsIpc(ctx, {
+      store: driverTags,
+      files: electronDriverTagsFileDeps,
+      sessionDrivers: () => sessionDrivers.list(),
+    });
+    driverTags.onChange((config) => {
+      broadcast(IPC.driverTagsMapChanged, driverTags.map());
+      sendToMain(IPC.driverTagsChanged, config);
+      streaming?.onDriverTags(driverTags.map());
+    });
+    app.on("will-quit", () => sessionDrivers.close());
+
     // OBS browser sources: a read-only HTTP server, off until the Streaming page turns it on.
     const tap = new TelemetryTap({
       subscribe: (rateHz) => telemetry?.subscribe(STREAM_TAP_KEY, rateHz),
@@ -519,6 +557,7 @@ if (!app.requestSingleInstanceLock()) {
       appSettings: () => appSettingsStore.load(),
       theme: () => themes.getApplied(),
       logos: () => logos.get(),
+      driverTags: () => driverTags.map(),
       leaderboardClassStep: () => leaderboardClassStep,
       layout: () => manager.getLayout(),
       primaryDisplay: () => screen.getPrimaryDisplay().bounds,
@@ -567,6 +606,10 @@ if (!app.requestSingleInstanceLock()) {
       postPortToRenderer: (sender, port) => {
         if (sender === STREAM_TAP_KEY) {
           tap.attach(port as TapPort);
+          return;
+        }
+        if (sender === TAGS_TAP_KEY) {
+          tagsTap.attach(port as TapPort);
           return;
         }
         const contents = sender as WebContents;

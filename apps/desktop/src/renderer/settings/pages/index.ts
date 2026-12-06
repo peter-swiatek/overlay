@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import { AppearancePage } from "./AppearancePage";
 import { DeveloperPage } from "./DeveloperPage";
 import { DisplayPage } from "./DisplayPage";
+import { DriverTagsPage } from "./DriverTagsPage";
 import { GeneralPage } from "./GeneralPage";
 import { HotkeysPage } from "./HotkeysPage";
 import { LayoutsPage } from "./LayoutsPage";
@@ -14,6 +15,7 @@ export type SettingsPageId =
   | "layouts"
   | "appearance"
   | "streaming"
+  | "driver-tags"
   | "general"
   | "hotkeys"
   | "performance"
@@ -42,6 +44,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     Component: StreamingPage,
     group: "main",
   },
+  { id: "driver-tags", label: "Driver tags", Component: DriverTagsPage, group: "main" },
   { id: "general", label: "General", Component: GeneralPage, group: "settings" },
   { id: "hotkeys", label: "Hotkeys", Component: HotkeysPage, group: "settings" },
   { id: "performance", label: "Performance", Component: PerformancePage, group: "settings" },

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import type { OverlayProps } from "../module";
 import { optionBoolean } from "../settings";
 import { useOverlayRuntime } from "../runtime";
+import { readDriverTagsMarker, type ResolvedDriverTag } from "../shared/driver-tags";
+import { useDriverTagLookup } from "../shared/driver-tag-rows";
 import { dotColour } from "../track-map/view";
 import "./flat-track-map.css";
 import {
@@ -42,7 +44,15 @@ function useBarEm(ref: RefObject<HTMLDivElement>): number {
   return barEm;
 }
 
-function CarDot({ car, markLaps }: { car: FlatCar; markLaps: boolean }) {
+function CarDot({
+  car,
+  markLaps,
+  tag,
+}: {
+  car: FlatCar;
+  markLaps: boolean;
+  tag: ResolvedDriverTag | null;
+}) {
   const style = { left: at(car.pct), "--flat-track-map-class": dotColour(car.colour) };
   if (car.player) {
     return (
@@ -56,7 +66,14 @@ function CarDot({ car, markLaps }: { car: FlatCar; markLaps: boolean }) {
   }
   const tone = car.flag ? " flat-track-map-car--flag" : car.pit ? " flat-track-map-car--pit" : "";
   const lap = markLaps && car.lap !== null ? ` flat-track-map-car--lap-${car.lap}` : "";
-  return <span className={`flat-track-map-car${tone}${lap}`} style={style as CSSProperties} />;
+  return (
+    <span className={`flat-track-map-car${tone}${lap}`} style={style as CSSProperties}>
+      {tag === null ? null : (
+        // Driver tags: a small dot in the tag colour above the car, clear of the lap rings.
+        <span className="flat-track-map-tag" style={{ background: tag.colour }} title={tag.name} />
+      )}
+    </span>
+  );
 }
 
 function Label({ label }: { label: BarLabel }) {
@@ -87,6 +104,7 @@ export function FlatTrackMapOverlay({ settings }: OverlayProps) {
   const showTicks = optionBoolean(settings, "sector-ticks");
   const showPlayer = optionBoolean(settings, "player-label");
   const markLaps = optionBoolean(settings, "mark-lapped");
+  const tagOf = useDriverTagLookup(readDriverTagsMarker(settings), sample ? null : live.sim);
 
   const ticks = showTicks ? innerBoundaries(starts) : [];
   // Sector names label the ticks, so they go with them; S/F stays with the labels setting.
@@ -113,7 +131,16 @@ export function FlatTrackMapOverlay({ settings }: OverlayProps) {
           />
         ))}
         {orderCars(cars).map((car) => (
-          <CarDot key={car.carIdx} car={car} markLaps={markLaps} />
+          <CarDot
+            key={car.carIdx}
+            car={car}
+            markLaps={markLaps}
+            tag={
+              tagOf === null
+                ? null
+                : tagOf({ driverId: car.driverId ?? null, driverName: car.driverName ?? null })
+            }
+          />
         ))}
       </div>
       {labels.length > 0 && (
