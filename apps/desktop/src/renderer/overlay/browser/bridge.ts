@@ -317,6 +317,18 @@ export class BrowserBridge {
         setSceneItems: unavailable,
         onChanged: noSubscription,
       },
+      mqtt: {
+        get: unavailable,
+        setEnabled: unavailable,
+        setUrl: unavailable,
+        setUsername: unavailable,
+        setPassword: unavailable,
+        setTopicPrefix: unavailable,
+        setDiscovery: unavailable,
+        setGroup: unavailable,
+        test: unavailable,
+        onChanged: noSubscription,
+      },
       restartApp: unavailable,
       quit: unavailable,
     };

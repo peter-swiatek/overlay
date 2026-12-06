@@ -169,4 +169,29 @@ describe("preload API", () => {
     const channels = ipc.on.mock.calls.map((call) => (call as unknown[])[0]);
     expect(channels).toContain(IPC.streamingChanged);
   });
+
+  it("wires the MQTT calls to their channels", async () => {
+    const api = await loadApi();
+    await api.mqtt.get();
+    await api.mqtt.setEnabled(true);
+    await api.mqtt.setUrl("mqtt://broker");
+    await api.mqtt.setUsername("me");
+    await api.mqtt.setPassword("pw");
+    await api.mqtt.setTopicPrefix("rig");
+    await api.mqtt.setDiscovery(true);
+    await api.mqtt.setGroup("car", { rateHz: 20 });
+    await api.mqtt.test("mqtt://broker");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.mqttGet);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.mqttSetEnabled, true);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.mqttSetUrl, "mqtt://broker");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.mqttSetUsername, "me");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.mqttSetPassword, "pw");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.mqttSetTopicPrefix, "rig");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.mqttSetDiscovery, true);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.mqttSetGroup, "car", { rateHz: 20 });
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.mqttTest, "mqtt://broker");
+    api.mqtt.onChanged(() => undefined);
+    const channels = ipc.on.mock.calls.map((call) => (call as unknown[])[0]);
+    expect(channels).toContain(IPC.mqttChanged);
+  });
 });

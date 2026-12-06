@@ -160,6 +160,7 @@ describe("settings controls", () => {
       "streaming",
       "general",
       "hotkeys",
+      "mqtt",
       "performance",
       "display",
       "developer",

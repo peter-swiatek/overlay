@@ -22,6 +22,7 @@ import type {
   HotkeysView,
 } from "./hotkeys-types";
 import type { LayoutMatch, LayoutsState } from "./layout-types";
+import type { MqttGroupSettings, MqttGroupId, MqttTestResult, MqttView } from "./mqtt-types";
 import type { PerfCheckOutcome, PerfProgress } from "./perf-types";
 import type { ScenePlacement, StreamingView } from "./streaming-types";
 import type { TelemetryEvent, TelemetrySourceChoice, TelemetrySourceView } from "./telemetry-types";
@@ -256,6 +257,21 @@ export const IPC = {
   streamingSetSceneItems: "streaming:set-scene-items",
   /** Main to the main window: carries the new `StreamingView`. */
   streamingChanged: "streaming:changed",
+  /** Main window only: returns `MqttView` (never the password). */
+  mqttGet: "mqtt:get",
+  mqttSetEnabled: "mqtt:set-enabled",
+  mqttSetUrl: "mqtt:set-url",
+  mqttSetUsername: "mqtt:set-username",
+  /** Main window only: (password); "" clears it. Write-only: it is never sent back. */
+  mqttSetPassword: "mqtt:set-password",
+  mqttSetTopicPrefix: "mqtt:set-topic-prefix",
+  mqttSetDiscovery: "mqtt:set-discovery",
+  /** Main window only: (group id, { enabled?, rateHz? }). */
+  mqttSetGroup: "mqtt:set-group",
+  /** Main window only: (broker URL) one connection attempt; returns `MqttTestResult`. */
+  mqttTest: "mqtt:test",
+  /** Main to the main window: carries the new `MqttView`. */
+  mqttChanged: "mqtt:changed",
 } as const;
 
 /** The whole surface exposed to renderers through contextBridge. */
@@ -415,6 +431,20 @@ export interface OverlayApi {
     setSceneFollow(id: string, on: boolean): Promise<StreamingView>;
     setSceneItems(id: string, items: ScenePlacement[]): Promise<StreamingView>;
     onChanged(callback: (view: StreamingView) => void): () => void;
+  };
+  /** Main window only: the MQTT page. Each change returns the new view. */
+  mqtt: {
+    get(): Promise<MqttView>;
+    setEnabled(on: boolean): Promise<MqttView>;
+    setUrl(url: string): Promise<MqttView>;
+    setUsername(name: string): Promise<MqttView>;
+    /** Write-only; "" clears it. */
+    setPassword(password: string): Promise<MqttView>;
+    setTopicPrefix(prefix: string): Promise<MqttView>;
+    setDiscovery(on: boolean): Promise<MqttView>;
+    setGroup(id: MqttGroupId, patch: Partial<MqttGroupSettings>): Promise<MqttView>;
+    test(url: string): Promise<MqttTestResult>;
+    onChanged(callback: (view: MqttView) => void): () => void;
   };
   restartApp(): Promise<void>;
   /** Main window only: quits the app. */

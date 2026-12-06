@@ -19,6 +19,7 @@ describe("shell model", () => {
       "streaming",
       "general",
       "hotkeys",
+      "mqtt",
       "performance",
       "display",
     ]);
@@ -60,12 +61,13 @@ describe("shell model", () => {
     const groups = railGroups(visiblePages(SETTINGS_PAGES, false));
     expect(groups.map((g) => [g.title, g.pages.map((p) => p.id)])).toEqual([
       [null, ["overlays", "layouts", "appearance", "streaming"]],
-      ["Settings", ["general", "hotkeys", "performance", "display"]],
+      ["Settings", ["general", "hotkeys", "mqtt", "performance", "display"]],
     ]);
     const dev = railGroups(visiblePages(SETTINGS_PAGES, true));
     expect(dev[1]?.pages.map((p) => p.id)).toEqual([
       "general",
       "hotkeys",
+      "mqtt",
       "performance",
       "display",
       "developer",

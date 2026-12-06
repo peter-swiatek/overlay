@@ -8,6 +8,7 @@ import {
   app,
   globalShortcut,
   ipcMain,
+  safeStorage,
   utilityProcess,
   type WebContents,
 } from "electron";
@@ -29,6 +30,7 @@ import { registerDeveloperIpc } from "./ipc/developer";
 import { registerDisplayIpc } from "./ipc/display";
 import { registerHotkeysIpc } from "./ipc/hotkeys";
 import { registerLayoutIpc } from "./ipc/layouts";
+import { registerMqttIpc } from "./ipc/mqtt";
 import { registerStreamingIpc } from "./ipc/streaming";
 import { registerUpdateIpc, updateViewOf } from "./ipc/updates";
 import { overlaySizes, registerOverlayIpc } from "./ipc/overlays";
@@ -63,6 +65,9 @@ import { recorderForkArgs } from "../recorder/args";
 import { TelemetryManager } from "./telemetry-manager";
 import { TelemetrySettingsStore } from "./telemetry-settings";
 import { ThemeStore } from "./theme-store";
+import { createMqttClient, newClientId } from "./mqtt-connection";
+import { MqttService } from "./mqtt-service";
+import { MqttStore } from "./mqtt-store";
 import { StreamingService } from "./streaming";
 import { lanAddresses } from "./streaming-net";
 import { StreamingServer } from "./streaming-server";
@@ -127,6 +132,9 @@ let leaderboardClassStep = 0;
 let streaming: StreamingService | undefined;
 /** Stands in for a window in the telemetry manager: the browser sources' own subscription. */
 const STREAM_TAP_KEY = {};
+let mqtt: MqttService | undefined;
+/** The MQTT publisher's own telemetry subscription, like STREAM_TAP_KEY. */
+const MQTT_TAP_KEY = {};
 
 /** Advances the Leaderboard class cycle and tells every Leaderboard window. */
 function cycleLeaderboardClass(): void {
@@ -550,6 +558,42 @@ if (!app.requestSingleInstanceLock()) {
     });
     streamingService.start();
 
+    // MQTT: publishes live race data to the user's broker, off until the MQTT page turns it on.
+    const mqttTap = new TelemetryTap({
+      subscribe: (rateHz) => telemetry?.subscribe(MQTT_TAP_KEY, rateHz),
+      unsubscribe: () => telemetry?.forgetWindow(MQTT_TAP_KEY),
+      onFrame: (frame) => mqtt?.onFrame(frame),
+      setTimer: (fn, ms) => {
+        const timer = setTimeout(fn, ms);
+        return () => clearTimeout(timer);
+      },
+    });
+    const mqttStore = new MqttStore(join(userData, "mqtt.json"), safeStorage);
+    const mqttService = new MqttService({
+      store: mqttStore,
+      tap: mqttTap,
+      createClient: createMqttClient,
+      clientId: newClientId,
+      onViewChange: (view) => sendToMain(IPC.mqttChanged, view),
+      now: () => Date.now(),
+      setTimer: (fn, ms) => {
+        const timer = setTimeout(fn, ms);
+        return () => clearTimeout(timer);
+      },
+      setRepeating: (fn, ms) => {
+        const timer = setInterval(fn, ms);
+        return () => clearInterval(timer);
+      },
+    });
+    mqtt = mqttService;
+    registerMqttIpc(
+      ctx,
+      mqttStore,
+      () => mqttService.view(),
+      (url) => mqttService.test(url),
+    );
+    mqttService.start();
+
     const telemetryStore = new TelemetrySettingsStore(join(userData, "telemetry-settings.json"));
     telemetry = new TelemetryManager(telemetryStore, {
       fork: () =>
@@ -567,6 +611,10 @@ if (!app.requestSingleInstanceLock()) {
       postPortToRenderer: (sender, port) => {
         if (sender === STREAM_TAP_KEY) {
           tap.attach(port as TapPort);
+          return;
+        }
+        if (sender === MQTT_TAP_KEY) {
+          mqttTap.attach(port as TapPort);
           return;
         }
         const contents = sender as WebContents;
@@ -719,6 +767,8 @@ if (!app.requestSingleInstanceLock()) {
     if (telemetry?.isRunning) waits.push(telemetry.shutdown());
     else void telemetry?.shutdown();
     if (capture?.isRecording) waits.push(capture.shutdown());
+    // MQTT publishes "offline" (retained) and disconnects cleanly before the app exits.
+    if (mqtt?.isActive) waits.push(mqtt.dispose());
     if (waits.length === 0) return;
     shuttingDown = true;
     event.preventDefault();
@@ -730,6 +780,7 @@ if (!app.requestSingleInstanceLock()) {
     globalShortcut.unregisterAll();
     gamepadWindow.close();
     void streaming?.dispose();
+    void mqtt?.dispose();
     zorder?.dispose();
     twitchChat?.stopAll();
     overlays?.flushSave();

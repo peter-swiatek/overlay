@@ -163,6 +163,18 @@ const api: OverlayApi = {
     setSceneItems: (id, items) => ipcRenderer.invoke(IPC.streamingSetSceneItems, id, items),
     onChanged: (callback) => subscribe(IPC.streamingChanged, callback),
   },
+  mqtt: {
+    get: () => ipcRenderer.invoke(IPC.mqttGet),
+    setEnabled: (on) => ipcRenderer.invoke(IPC.mqttSetEnabled, on),
+    setUrl: (url) => ipcRenderer.invoke(IPC.mqttSetUrl, url),
+    setUsername: (name) => ipcRenderer.invoke(IPC.mqttSetUsername, name),
+    setPassword: (password) => ipcRenderer.invoke(IPC.mqttSetPassword, password),
+    setTopicPrefix: (prefix) => ipcRenderer.invoke(IPC.mqttSetTopicPrefix, prefix),
+    setDiscovery: (on) => ipcRenderer.invoke(IPC.mqttSetDiscovery, on),
+    setGroup: (id, patch) => ipcRenderer.invoke(IPC.mqttSetGroup, id, patch),
+    test: (url) => ipcRenderer.invoke(IPC.mqttTest, url),
+    onChanged: (callback) => subscribe(IPC.mqttChanged, callback),
+  },
   restartApp: () => ipcRenderer.invoke(IPC.appRestart),
   quit: () => ipcRenderer.invoke(IPC.appQuit),
 };

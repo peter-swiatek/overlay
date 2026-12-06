@@ -5,6 +5,7 @@ import { DisplayPage } from "./DisplayPage";
 import { GeneralPage } from "./GeneralPage";
 import { HotkeysPage } from "./HotkeysPage";
 import { LayoutsPage } from "./LayoutsPage";
+import { MqttPage } from "./MqttPage";
 import { OverlaysPage } from "./OverlaysPage";
 import { PerformancePage } from "./PerformancePage";
 import { StreamingPage } from "./StreamingPage";
@@ -16,6 +17,7 @@ export type SettingsPageId =
   | "streaming"
   | "general"
   | "hotkeys"
+  | "mqtt"
   | "performance"
   | "display"
   | "developer";
@@ -44,6 +46,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   },
   { id: "general", label: "General", Component: GeneralPage, group: "settings" },
   { id: "hotkeys", label: "Hotkeys", Component: HotkeysPage, group: "settings" },
+  { id: "mqtt", label: "MQTT", Component: MqttPage, group: "settings" },
   { id: "performance", label: "Performance", Component: PerformancePage, group: "settings" },
   { id: "display", label: "Display", Component: DisplayPage, group: "settings" },
   {
