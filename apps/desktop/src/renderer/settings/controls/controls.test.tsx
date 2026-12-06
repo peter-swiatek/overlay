@@ -158,6 +158,7 @@ describe("settings controls", () => {
       "layouts",
       "appearance",
       "streaming",
+      "driver-tags",
       "general",
       "hotkeys",
       "mqtt",

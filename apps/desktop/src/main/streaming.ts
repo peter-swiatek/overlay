@@ -1,3 +1,4 @@
+import { EMPTY_DRIVER_TAG_MAP, type DriverTagMap } from "@overlay/overlays/driver-tags";
 import type { ServerResponse } from "node:http";
 import type { OverlayInstanceSettings, OverlayManifest } from "@overlay/overlays/contract";
 import { instanceTitle, instancesOf, manifestForInstance } from "@overlay/overlays/instances";
@@ -43,6 +44,8 @@ export interface StreamingServiceDeps {
   appSettings(): AppSettings;
   theme(): ActiveTheme;
   logos(): Record<string, string>;
+  /** The driver tag lookup; absent: no tags on the pages. */
+  driverTags?(): DriverTagMap;
   leaderboardClassStep(): number;
   /** The active layout's window bounds (DIPs). */
   layout(): Layout;
@@ -222,6 +225,7 @@ export class StreamingService {
       app: this.deps.appSettings(),
       theme: this.deps.theme(),
       logos: this.deps.logos(),
+      driverTags: this.deps.driverTags?.() ?? EMPTY_DRIVER_TAG_MAP,
       overlays: this.settingsFor(ids),
       leaderboardClassStep: this.deps.leaderboardClassStep(),
       scene,
@@ -253,6 +257,10 @@ export class StreamingService {
 
   onLogos(logos: Record<string, string>): void {
     this.hub.toAll("logos", JSON.stringify(logos));
+  }
+
+  onDriverTags(map: DriverTagMap): void {
+    this.hub.toAll("driver-tags", JSON.stringify(map));
   }
 
   onLeaderboardClassStep(step: number): void {

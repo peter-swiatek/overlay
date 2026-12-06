@@ -84,6 +84,24 @@ describe("BrowserBridge", () => {
     expect(onLogos).not.toHaveBeenCalled();
   });
 
+  it("follows the driver tags: empty without them, then each update", async () => {
+    const { bridge, api } = setup();
+    bridge.handle("snapshot", snapshot());
+    expect(await api.driverTags.getMap()).toEqual({ tags: {}, ids: {}, names: {} });
+    const onTags = vi.fn();
+    api.driverTags.onMapChanged(onTags);
+    const map = {
+      tags: { rival: { name: "Rival", colour: "#9333ea" } },
+      ids: { "42": "rival" },
+      names: {},
+    };
+    bridge.handle("driver-tags", JSON.stringify(map));
+    bridge.handle("driver-tags", JSON.stringify({ tags: 1 }));
+    expect(onTags).toHaveBeenCalledTimes(1);
+    expect(await api.driverTags.getMap()).toEqual(map);
+    await expect(api.driverTags.get()).rejects.toThrow();
+  });
+
   it("drops malformed events", () => {
     const { bridge, api } = setup();
     bridge.handle("snapshot", "{nope");

@@ -5,6 +5,7 @@
  */
 
 import type { OverlayInstanceSettings } from "@overlay/overlays/contract";
+import type { DriverTagMap } from "@overlay/overlays/driver-tags";
 import type { ActiveTheme } from "@overlay/theme/types";
 import type { AppSettings } from "./app-settings-types";
 
@@ -122,6 +123,8 @@ export interface StreamSnapshot {
   app: AppSettings;
   theme: ActiveTheme;
   logos: Record<string, string>;
+  /** The driver tag lookup (absent: no tags). */
+  driverTags?: DriverTagMap;
   overlays: Record<string, OverlayInstanceSettings>;
   leaderboardClassStep: number;
   /** For a scene page; null on a single overlay page. */
@@ -133,12 +136,22 @@ export interface StreamSnapshot {
  * - snapshot: StreamSnapshot
  * - frame: a TelemetryFrame
  * - app: AppSettings; theme: ActiveTheme; logos: Record<string, string>
+ * - driver-tags: DriverTagMap
  * - overlay: { id, settings }; removed: { id }
  * - class-step: { step }
  * - scene: { scene: ResolvedScene, overlays: Record<string, OverlayInstanceSettings> }
  */
 export type StreamEventName =
-  "snapshot" | "frame" | "app" | "theme" | "logos" | "overlay" | "removed" | "class-step" | "scene";
+  | "snapshot"
+  | "frame"
+  | "app"
+  | "theme"
+  | "logos"
+  | "overlay"
+  | "removed"
+  | "class-step"
+  | "scene"
+  | "driver-tags";
 
 export const STREAM_EVENT_NAMES: readonly StreamEventName[] = [
   "snapshot",
@@ -150,6 +163,7 @@ export const STREAM_EVENT_NAMES: readonly StreamEventName[] = [
   "removed",
   "class-step",
   "scene",
+  "driver-tags",
 ];
 
 /** The SSE endpoint and the track outline endpoint. */

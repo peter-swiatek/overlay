@@ -21,6 +21,13 @@ import type {
   HotkeyCapture,
   HotkeysView,
 } from "./hotkeys-types";
+import type { DriverTagMap } from "@overlay/overlays/driver-tags";
+import type {
+  DriverTagsConfig,
+  DriverTagsImportResult,
+  SessionDriver,
+  TaggedDriver,
+} from "./driver-tags-types";
 import type { LayoutMatch, LayoutsState } from "./layout-types";
 import type { MqttGroupSettings, MqttGroupId, MqttTestResult, MqttView } from "./mqtt-types";
 import type { PerfCheckOutcome, PerfProgress } from "./perf-types";
@@ -272,6 +279,24 @@ export const IPC = {
   mqttTest: "mqtt:test",
   /** Main to the main window: carries the new `MqttView`. */
   mqttChanged: "mqtt:changed",
+  // Driver tags.
+  /** Overlay windows and the main window: the `DriverTagMap` the overlays resolve tags from. */
+  driverTagsMapGet: "driver-tags:map-get",
+  /** Main to every window: carries the new `DriverTagMap`. */
+  driverTagsMapChanged: "driver-tags:map-changed",
+  /** Main window only: returns `DriverTagsConfig`; the writes below return it too. */
+  driverTagsGet: "driver-tags:get",
+  driverTagsSaveTag: "driver-tags:save-tag",
+  driverTagsRemoveTag: "driver-tags:remove-tag",
+  driverTagsSetDriver: "driver-tags:set-driver",
+  driverTagsRemoveDriver: "driver-tags:remove-driver",
+  /** Main window only: a file dialog; returns `DriverTagsImportResult`, or null when cancelled. */
+  driverTagsImport: "driver-tags:import",
+  driverTagsExport: "driver-tags:export",
+  /** Main window only: the drivers of the current session (`SessionDriver[]`). */
+  driverTagsSession: "driver-tags:session",
+  /** Main to the main window: carries the new `DriverTagsConfig`. */
+  driverTagsChanged: "driver-tags:changed",
 } as const;
 
 /** The whole surface exposed to renderers through contextBridge. */
@@ -445,6 +470,26 @@ export interface OverlayApi {
     setGroup(id: MqttGroupId, patch: Partial<MqttGroupSettings>): Promise<MqttView>;
     test(url: string): Promise<MqttTestResult>;
     onChanged(callback: (view: MqttView) => void): () => void;
+  };
+  /**
+   * Driver tags. Overlay windows read the lookup (`getMap`, `onMapChanged`); the rest is the
+   * main window's Driver tags page, each write returning the new config.
+   */
+  driverTags: {
+    getMap(): Promise<DriverTagMap>;
+    onMapChanged(callback: (map: DriverTagMap) => void): () => void;
+    get(): Promise<DriverTagsConfig>;
+    /** Adds a tag (no id) or renames / recolours one. */
+    saveTag(tag: { id?: string; name: string; colour: string }): Promise<DriverTagsConfig>;
+    /** Deletes the tag and untags its drivers. */
+    removeTag(id: string): Promise<DriverTagsConfig>;
+    /** Tags a driver or changes a tagged driver (matched by sim and key). */
+    setDriver(driver: TaggedDriver): Promise<DriverTagsConfig>;
+    removeDriver(sim: TaggedDriver["sim"], key: string): Promise<DriverTagsConfig>;
+    importFile(): Promise<DriverTagsImportResult | null>;
+    exportFile(): Promise<boolean>;
+    sessionDrivers(): Promise<SessionDriver[]>;
+    onChanged(callback: (config: DriverTagsConfig) => void): () => void;
   };
   restartApp(): Promise<void>;
   /** Main window only: quits the app. */

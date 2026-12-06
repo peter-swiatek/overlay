@@ -10,7 +10,11 @@ import {
   driverRowStyle,
   infoItems,
   InfoStrip,
+  readDriverTagsMode,
   readTableOptions,
+  useDriverTagLookup,
+  TAGGED_ROW,
+  withTagColour,
   type DriverRow,
 } from "../shared";
 import { fitColumnsFor } from "../shared/table-fit";
@@ -47,6 +51,7 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
   const rowLabels = optionBoolean(settings, "row-labels");
   const showDqLimit = optionBoolean(settings, "show-dq-limit");
   const headerIds = optionStrings(settings, "header-fields");
+  const tagsMode = readDriverTagsMode(settings);
 
   const previous = useRef<LeaderboardView | null>(null);
   const { view, header, sim } = useTelemetry((frame) => {
@@ -90,6 +95,8 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
   const fit = useFittedFields(fields, fitColumns, table.widthMode, table.widthScalePct);
   const shown = (id: string): boolean => fit.fields.some((f) => f.id === id && f.visible);
   const inlineFlagBadge = !shown("flag");
+  const tagOf = useDriverTagLookup(tagsMode !== "off", sim);
+  const badgeTag = tagsMode === "bar-badge" ? tagOf : null;
 
   const columns = useMemo(
     () =>
@@ -110,8 +117,10 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
         muteOffTrackName: true,
         makeLogos,
         rowTones,
+        ...(badgeTag === null ? {} : { driverTag: badgeTag }),
       }),
     [
+      badgeTag,
       prefs,
       makeLogos,
       rowTones,
@@ -136,10 +145,17 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
     showHeader: rowLabels,
     isOwnRow: (r: DriverRow) => r.isFocus,
     rowClassName: (r: DriverRow) =>
-      [gapRows.has(r.carIdx) ? AFTER_GAP : "", r.outOnTrack ? "" : OFF_TRACK]
+      [
+        gapRows.has(r.carIdx) ? AFTER_GAP : "",
+        r.outOnTrack ? "" : OFF_TRACK,
+        tagOf?.(r) ? TAGGED_ROW : "",
+      ]
         .filter(Boolean)
         .join(" ") || undefined,
-    rowStyle: driverRowStyle,
+    rowStyle:
+      tagOf === null
+        ? driverRowStyle
+        : (r: DriverRow) => withTagColour(driverRowStyle(r), tagOf(r)),
     isYellowRow: (r: DriverRow) => r.yellow,
   };
   const sections: TableSection<DriverRow>[] = view.sections.map((s) => ({

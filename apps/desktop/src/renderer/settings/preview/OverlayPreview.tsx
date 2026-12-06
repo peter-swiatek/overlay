@@ -66,7 +66,7 @@ export interface OverlayPreviewProps {
 /** Cap on how tall the scaled preview may get, as a share of the window height. */
 const MAX_HEIGHT_SHARE = 0.38;
 
-function useActiveTheme(): ActiveTheme {
+export function useActiveTheme(): ActiveTheme {
   const [theme, setTheme] = useState<ActiveTheme>({
     theme: GRAPHITE,
     typography: DEFAULT_TYPOGRAPHY,

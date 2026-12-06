@@ -1,4 +1,5 @@
 import type { RowTones } from "./shared/make-logos";
+import type { DriverTagMap } from "./shared/driver-tags";
 import { createContext, useContext } from "react";
 import type { Corner, TelemetryFrame, TrackOutline } from "@overlay/sim-core/types";
 import { DEFAULT_DISPLAY_PREFS, type DisplayPrefs } from "@overlay/ui/types";
@@ -37,6 +38,10 @@ export interface OverlayRuntime {
   makeLogos?: Readonly<Record<string, string>>;
   /** Whether the theme's rows (and the own row) are dark or light, for logo variants. Default dark. */
   rowTones?: RowTones;
+  /**
+   * The user's driver tags (Driver tags page), pushed by main. Absent or empty: no tags shown.
+   */
+  driverTags?: DriverTagMap;
   /** Edit mode (overlays unlocked). */
   editing: boolean;
   /**

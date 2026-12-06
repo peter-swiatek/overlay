@@ -194,4 +194,35 @@ describe("preload API", () => {
     const channels = ipc.on.mock.calls.map((call) => (call as unknown[])[0]);
     expect(channels).toContain(IPC.mqttChanged);
   });
+
+  it("wires the driver tags calls to their channels", async () => {
+    const api = await loadApi();
+    const driver = { sim: "lmu", key: "ada", name: "Ada", tagId: "rival", note: "" } as const;
+    await api.driverTags.getMap();
+    await api.driverTags.get();
+    await api.driverTags.saveTag({ name: "Pit crew", colour: "#16a34a" });
+    await api.driverTags.removeTag("rival");
+    await api.driverTags.setDriver(driver);
+    await api.driverTags.removeDriver("lmu", "ada");
+    await api.driverTags.importFile();
+    await api.driverTags.exportFile();
+    await api.driverTags.sessionDrivers();
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.driverTagsMapGet);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.driverTagsGet);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.driverTagsSaveTag, {
+      name: "Pit crew",
+      colour: "#16a34a",
+    });
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.driverTagsRemoveTag, "rival");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.driverTagsSetDriver, driver);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.driverTagsRemoveDriver, "lmu", "ada");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.driverTagsImport);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.driverTagsExport);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.driverTagsSession);
+    api.driverTags.onMapChanged(() => undefined);
+    api.driverTags.onChanged(() => undefined);
+    const channels = ipc.on.mock.calls.map((call) => (call as unknown[])[0]);
+    expect(channels).toContain(IPC.driverTagsMapChanged);
+    expect(channels).toContain(IPC.driverTagsChanged);
+  });
 });

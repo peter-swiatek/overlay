@@ -1,4 +1,5 @@
 import type { OverlayInstanceSettings } from "@overlay/overlays/contract";
+import { EMPTY_DRIVER_TAG_MAP, type DriverTagMap } from "@overlay/overlays/driver-tags";
 import type { TelemetryFrame } from "@overlay/sim-core/types";
 import type { ActiveTheme } from "@overlay/theme/types";
 import type { AppSettings } from "../../../shared/app-settings-types";
@@ -56,6 +57,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isDriverTagMap(value: unknown): value is DriverTagMap {
+  return (
+    isRecord(value) && isRecord(value["tags"]) && isRecord(value["ids"]) && isRecord(value["names"])
+  );
+}
+
 /** Holds what the stream has said so far and answers the overlay page's reads from it. */
 export class BrowserBridge {
   private snapshot: StreamSnapshot | null = null;
@@ -65,6 +72,7 @@ export class BrowserBridge {
   private readonly appChanged = new Emitter<[AppSettings]>();
   private readonly themeChanged = new Emitter<[ActiveTheme]>();
   private readonly logosChanged = new Emitter<[Record<string, string>]>();
+  private readonly driverTagsChanged = new Emitter<[DriverTagMap]>();
   private readonly overlayChanged = new Emitter<[string, OverlayInstanceSettings]>();
   private readonly overlayRemoved = new Emitter<[string]>();
   private readonly classStepChanged = new Emitter<[number]>();
@@ -125,6 +133,12 @@ export class BrowserBridge {
           this.logosChanged.emit(s.logos);
         }
         return;
+      case "driver-tags":
+        if (isDriverTagMap(data)) {
+          s.driverTags = data;
+          this.driverTagsChanged.emit(data);
+        }
+        return;
       case "overlay":
         if (isRecord(data) && typeof data["id"] === "string" && isRecord(data["settings"])) {
           const settings = data["settings"] as unknown as OverlayInstanceSettings;
@@ -162,6 +176,7 @@ export class BrowserBridge {
     const next = data as unknown as StreamSnapshot;
     if (!isRecord(next.overlays)) next.overlays = {};
     if (!isRecord(next.logos)) next.logos = {};
+    if (!isDriverTagMap(next.driverTags)) next.driverTags = EMPTY_DRIVER_TAG_MAP;
     if (typeof next.leaderboardClassStep !== "number") next.leaderboardClassStep = 0;
     const previous = this.snapshot;
     this.snapshot = next;
@@ -174,6 +189,7 @@ export class BrowserBridge {
     this.appChanged.emit(next.app);
     this.themeChanged.emit(next.theme);
     this.logosChanged.emit(next.logos);
+    this.driverTagsChanged.emit(next.driverTags ?? EMPTY_DRIVER_TAG_MAP);
     for (const [id, settings] of Object.entries(next.overlays)) {
       this.overlayChanged.emit(id, settings);
     }
@@ -327,6 +343,19 @@ export class BrowserBridge {
         setDiscovery: unavailable,
         setGroup: unavailable,
         test: unavailable,
+        onChanged: noSubscription,
+      },
+      driverTags: {
+        getMap: () => this.read((s) => s.driverTags ?? EMPTY_DRIVER_TAG_MAP),
+        onMapChanged: (cb) => this.driverTagsChanged.on(cb),
+        get: unavailable,
+        saveTag: unavailable,
+        removeTag: unavailable,
+        setDriver: unavailable,
+        removeDriver: unavailable,
+        importFile: unavailable,
+        exportFile: unavailable,
+        sessionDrivers: unavailable,
         onChanged: noSubscription,
       },
       restartApp: unavailable,

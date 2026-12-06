@@ -8,3 +8,6 @@ export * from "./flags";
 export * from "./fixtures";
 export * from "./driving";
 export * from "./laps";
+export * from "./driver-tags";
+export * from "./driver-tag-rows";
+export * from "./DriverTagBadge";
