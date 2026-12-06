@@ -17,6 +17,8 @@ import {
 export interface OverlaysFormProps {
   /** The note on whose settings the panel edits (see LayoutSettingsNote). */
   layoutNote?: (instanceId: string) => ReactNode;
+  /** More header buttons for the selected overlay (Copy to layout). */
+  headerActions?: (instanceId: string, title: string) => ReactNode;
   manifests: readonly OverlayManifest[];
   /** Settings by instance id. */
   all: Readonly<Record<string, OverlayInstanceSettings>>;
@@ -148,6 +150,7 @@ export function OverlaysForm(props: OverlaysFormProps) {
               manifest={selected.manifest}
               instanceId={selected.id}
               layoutNote={props.layoutNote?.(selected.id)}
+              headerActions={props.headerActions?.(selected.id, selected.title)}
               canAddInstance={canAddInstance(selected.manifest, all)}
               onAddInstance={() => props.onAddInstance(selected.id)}
               onRemoveInstance={() => props.onRemoveInstance(selected.id)}

@@ -51,6 +51,7 @@ beforeEach(() => {
   switcher = new LayoutSwitcher({
     store,
     settings,
+    manifests: OVERLAY_MANIFESTS,
     overlays: {
       flushSave: () => {
         calls.push("flush");
@@ -348,6 +349,45 @@ describe("LayoutSwitcher", () => {
       switcher.step(1);
       expect(switcher.state().editingId).toBeNull();
       expect(editMode).toBe(false);
+    });
+  });
+
+  describe("editing settings from the Layouts page and copying them", () => {
+    const opacity = () => settings.get("relative")?.common.opacityPct;
+
+    it("edits a layout's own copy where it is kept, and the shared settings on screen", () => {
+      switcher.setOwnSettings("layout-1", "relative", true);
+      // layout-1 is not on screen: only its copy changes.
+      switcher.updateSettings("layout-1", "relative", { common: { opacityPct: 55 } });
+      expect(store.ownOf("layout-1", "relative")?.common.opacityPct).toBe(55);
+      expect(opacity()).toBe(100);
+      // The shared settings are on screen (the fallback has no own copy).
+      switcher.updateSettings("shared", "relative", { common: { opacityPct: 75 } });
+      expect(opacity()).toBe(75);
+      // A layout without its own copy cannot be edited as one.
+      expect(switcher.updateSettings("layout-2", "relative", { common: { opacityPct: 5 } })).toBe(
+        false,
+      );
+    });
+
+    it("edits the shared settings kept aside while the active layout has its own", () => {
+      switcher.setOwnSettings("default", "relative", true);
+      switcher.updateSettings("shared", "relative", { common: { opacityPct: 45 } });
+      expect(store.sharedOf("relative")?.common.opacityPct).toBe(45);
+      expect(opacity()).toBe(100);
+      switcher.updateSettings("default", "relative", { common: { opacityPct: 65 } });
+      expect(opacity()).toBe(65);
+      expect(store.ownOf("default", "relative")?.common.opacityPct).toBe(65);
+      expect(switcher.state().shared["relative"]?.common.opacityPct).toBe(45);
+    });
+
+    it("copies the on-screen settings to layouts as their own, turning the overlay on", () => {
+      settings.update("relative", { common: { opacityPct: 35 } });
+      switcher.copySettings("relative", ["layout-2", "default"], false);
+      expect(store.ownOf("layout-2", "relative")?.common.opacityPct).toBe(35);
+      expect(store.get("layout-2")?.enabled["relative"]).toBe(true);
+      // The layout on screen already shows them: it gets no copy.
+      expect(store.ownOf("default", "relative")).toBeUndefined();
     });
   });
 });

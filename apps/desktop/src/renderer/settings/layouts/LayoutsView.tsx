@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SimName } from "@overlay/sim-core/types";
 import {
   CAR_TYPES,
@@ -265,67 +265,62 @@ function UseWhen({
   );
 }
 
-function LayoutOverlays({
+/** Renders one overlay's settings editor for a layout (supplied by the page: it needs IPC). */
+export type RenderEditor = (layout: LayoutView, instanceId: string) => ReactNode;
+
+/**
+ * The layout's overlays: a list to turn them on and off and pick one, beside the picked
+ * overlay's full settings editor (shared or this layout's own settings).
+ */
+export function LayoutOverlays({
   layout,
-  active,
   overlays,
   actions,
+  renderEditor,
 }: {
   layout: LayoutView;
-  /** The layout is on screen: its overlays' settings are the ones the Overlays page edits. */
-  active: boolean;
   overlays: readonly GroupOverlay[];
   actions: LayoutActions;
+  renderEditor?: RenderEditor;
 }) {
   const offered = overlaysForGame(overlays, layout.match.game);
+  const on = offered.filter((o) => layout.enabled[o.id] === true);
+  const off = offered.filter((o) => layout.enabled[o.id] !== true);
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = offered.some((o) => o.id === picked) ? picked : (on[0]?.id ?? offered[0]?.id);
   const own = new Set(layout.ownSettings);
+  const row = (o: GroupOverlay) => (
+    <li key={o.id} className="lay-ov" aria-current={o.id === selected ? "true" : undefined}>
+      <input
+        type="checkbox"
+        aria-label={`${o.title} on in ${layout.name}`}
+        checked={layout.enabled[o.id] === true}
+        onChange={(e) => actions.setEnabled(layout.id, o.id, e.target.checked)}
+      />
+      <button type="button" className="lay-ov-pick" onClick={() => setPicked(o.id)}>
+        {o.title}
+      </button>
+      {own.has(o.id) && (
+        <em className="lay-own-tag" title="Has its own settings in this layout">
+          Own
+        </em>
+      )}
+    </li>
+  );
   return (
-    <div className="grp-block">
-      <h3 className="grp-block-title">
-        Overlays in this layout{" "}
-        <small className="muted">
-          {countOn(offered, layout.enabled)} of {offered.length} on
-        </small>
-      </h3>
-      <p className="lay-own-help">
-        Settings (columns, options, size) are shared by every layout. Choose <b>Own settings</b> to
-        give an overlay a separate copy in this layout, then change it on the Overlays page while
-        this layout is on screen
-        {active ? " (it is now)" : " (Use now or Edit positions puts it on screen)"}.
-      </p>
-      <div className="grp-overlays" role="group" aria-label={`Overlays in ${layout.name}`}>
-        {offered.map((o) => {
-          const on = layout.enabled[o.id] === true;
-          const hasOwn = own.has(o.id);
-          return (
-            <div key={o.id} className="lay-ov" data-own={hasOwn || undefined}>
-              <label className="grp-check">
-                <input
-                  type="checkbox"
-                  checked={on}
-                  onChange={(e) => actions.setEnabled(layout.id, o.id, e.target.checked)}
-                />
-                {o.title}
-              </label>
-              {(on || hasOwn) && (
-                <button
-                  type="button"
-                  className="lay-own"
-                  aria-pressed={hasOwn}
-                  aria-label={`Own settings for ${o.title} in ${layout.name}`}
-                  title={
-                    hasOwn
-                      ? "This layout has its own settings for this overlay. Click to use the shared settings again."
-                      : "Give this overlay its own settings in this layout (starts as a copy of the shared settings)."
-                  }
-                  onClick={() => actions.setOwnSettings(layout.id, o.id, !hasOwn)}
-                >
-                  {hasOwn ? "Own settings" : "Shared"}
-                </button>
-              )}
-            </div>
-          );
-        })}
+    <div className="lay-ovpage">
+      <div className="lay-ovlist">
+        <h4>On in this layout · {on.length}</h4>
+        <ul aria-label={`Overlays on in ${layout.name}`}>{on.map(row)}</ul>
+        <h4>Off</h4>
+        <ul aria-label={`Overlays off in ${layout.name}`}>{off.map(row)}</ul>
+      </div>
+      <div className="lay-ovedit">
+        {selected && renderEditor ? (
+          renderEditor(layout, selected)
+        ) : (
+          <p className="muted">Pick an overlay to change its settings.</p>
+        )}
       </div>
     </div>
   );
@@ -380,6 +375,7 @@ function LayoutCard({
   shown,
   overlays,
   actions,
+  renderEditor,
 }: {
   layout: LayoutView;
   state: LayoutsState;
@@ -387,8 +383,10 @@ function LayoutCard({
   shown: boolean;
   overlays: readonly GroupOverlay[];
   actions: LayoutActions;
+  renderEditor?: RenderEditor;
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [tab, setTab] = useState<"when" | "overlays">("when");
   const active = layout.id === state.activeId;
   const editing = state.editingId === layout.id;
   return (
@@ -440,12 +438,41 @@ function LayoutCard({
         </div>
       )}
       <LayoutStatus layout={layout} state={state} />
-      {layout.isDefault ? (
-        <p className="muted grp-fallback">Used when no other layout matches.</p>
-      ) : (
-        <UseWhen layout={layout} state={state} actions={actions} />
-      )}
-      <LayoutOverlays layout={layout} active={active} overlays={overlays} actions={actions} />
+      <div className="lay-tabs" role="tablist" aria-label={`${layout.name} sections`}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "when"}
+          onClick={() => setTab("when")}
+        >
+          When to use
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "overlays"}
+          onClick={() => setTab("overlays")}
+        >
+          Overlays &amp; settings
+        </button>
+      </div>
+      <div role="tabpanel" hidden={tab !== "when"}>
+        {layout.isDefault ? (
+          <p className="muted grp-fallback">Used when no other layout matches.</p>
+        ) : (
+          <UseWhen layout={layout} state={state} actions={actions} />
+        )}
+      </div>
+      <div role="tabpanel" hidden={tab !== "overlays"}>
+        {tab === "overlays" && (
+          <LayoutOverlays
+            layout={layout}
+            overlays={overlays}
+            actions={actions}
+            renderEditor={renderEditor}
+          />
+        )}
+      </div>
     </li>
   );
 }
@@ -559,11 +586,14 @@ export function LayoutsView({
   state,
   overlays,
   actions,
+  renderEditor,
 }: {
   state: LayoutsState;
   /** Every overlay instance the layouts can switch on. */
   overlays: readonly GroupOverlay[];
   actions: LayoutActions;
+  /** The overlay settings editor of the Overlays & settings tab. */
+  renderEditor?: RenderEditor;
 }) {
   const now = contextLabels(state.context);
   const [picked, setPicked] = useState<string | null>(null);
@@ -660,6 +690,7 @@ export function LayoutsView({
               shown={layout.id === selectedId}
               overlays={overlays}
               actions={actions}
+              renderEditor={renderEditor}
             />
           ))}
         </ul>

@@ -4,7 +4,17 @@
  * options stay shared.
  */
 
+import type { CommonOverlaySettings, SettingValue } from "@overlay/overlays/contract";
 import type { CarType, SessionType, SimName } from "@overlay/sim-core/types";
+
+/** The part of an overlay's settings a layout can keep its own copy of (not its name or on/off). */
+export interface LayoutOverlaySettings {
+  common: CommonOverlaySettings;
+  options: Record<string, SettingValue>;
+}
+
+/** Where settings edits go: a layout's own copy (its id) or the settings every other layout shares. */
+export const SHARED_SETTINGS = "shared";
 
 /** Id of the fallback layout ("Everything else"), used when no other one matches; never deleted. */
 export const DEFAULT_LAYOUT_ID = "default";
@@ -115,6 +125,8 @@ export interface LayoutView {
   enabled: Record<string, boolean>;
   /** Instances that use this layout's own settings instead of the shared ones. */
   ownSettings: string[];
+  /** Those settings, by instance id. */
+  own: Record<string, LayoutOverlaySettings>;
 }
 
 export interface LayoutsState {
@@ -125,6 +137,11 @@ export interface LayoutsState {
   context: SimContext;
   /** The layout whose positions are being edited (automatic switching paused), or null. */
   editingId: string | null;
+  /**
+   * The shared settings of the overlays the active layout has its own settings for (the overlay
+   * settings hold the active layout's copy meanwhile).
+   */
+  shared: Record<string, LayoutOverlaySettings>;
 }
 
 /** Whether an overlay offered for `sims` (its manifest's list) is offered in a group for `game`. */

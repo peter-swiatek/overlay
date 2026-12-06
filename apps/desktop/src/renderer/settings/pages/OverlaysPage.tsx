@@ -11,6 +11,7 @@ import { simForGame } from "../overlays/model";
 import { OverlaysForm, defaultSelection } from "../overlays/OverlaysForm";
 import { createOverlaySender } from "../overlays/sender";
 import { LayoutSettingsNote, useLayoutsState } from "../layouts/LayoutSettingsNote";
+import { CopyToLayout } from "../layouts/CopyToLayout";
 
 export function OverlaysPage() {
   const { settings: app } = useAppSettings();
@@ -99,6 +100,21 @@ export function OverlaysPage() {
               void window.overlayApi.layouts
                 .setOwnSettings(layouts.activeId, id, on)
                 .then(setLayouts);
+            }}
+          />
+        )
+      }
+      headerActions={(id, title) =>
+        layouts &&
+        layouts.layouts.length > 1 && (
+          <CopyToLayout
+            state={layouts}
+            instanceId={id}
+            title={title}
+            onCopy={(ids, shared) => {
+              // Copy what the page shows, including edits still waiting to be sent.
+              debouncer.flush();
+              void window.overlayApi.layouts.copySettings(id, ids, shared).then(setLayouts);
             }}
           />
         )

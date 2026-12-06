@@ -420,6 +420,7 @@ if (!app.requestSingleInstanceLock()) {
       store: layouts,
       overlays: manager,
       settings: instanceSettings,
+      manifests: OVERLAY_MANIFESTS,
       onStateChange: (state) => sendToMain(IPC.layoutsChanged, state),
     });
     switcher.start();

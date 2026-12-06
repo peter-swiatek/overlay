@@ -1,9 +1,4 @@
-import type {
-  CommonOverlaySettings,
-  OverlayInstanceSettings,
-  OverlayManifest,
-  SettingValue,
-} from "@overlay/overlays/contract";
+import type { OverlayInstanceSettings, OverlayManifest } from "@overlay/overlays/contract";
 import { manifestForInstance } from "@overlay/overlays/instances";
 import type { SimName } from "@overlay/sim-core/types";
 import {
@@ -18,6 +13,7 @@ import {
   SIM_LABELS,
   offeredForGame,
   type LayoutMatch,
+  type LayoutOverlaySettings,
   type LayoutView,
 } from "../shared/layout-types";
 import { readJsonFile, writeJsonFileAtomic } from "./json-file";
@@ -42,11 +38,7 @@ export interface StoredLayout {
   own: Record<string, LayoutOverlaySettings>;
 }
 
-/** The part of an overlay's settings a layout can keep its own copy of (not its name or on/off). */
-export interface LayoutOverlaySettings {
-  common: CommonOverlaySettings;
-  options: Record<string, SettingValue>;
-}
+export type { LayoutOverlaySettings };
 
 /** A layout's copy of an instance's settings, taken from the overlay settings. */
 export function layoutSettingsOf(settings: OverlayInstanceSettings): LayoutOverlaySettings {
@@ -343,6 +335,7 @@ export function layoutView(layout: StoredLayout): LayoutView {
     match: structuredClone(layout.match),
     enabled: { ...layout.enabled },
     ownSettings: Object.keys(layout.own),
+    own: structuredClone(layout.own),
   };
 }
 
@@ -495,9 +488,7 @@ export class LayoutsStore {
       if (had && JSON.stringify(layout.own[instanceId]) === JSON.stringify(settings)) return;
       layout.own[instanceId] = structuredClone(settings);
     }
-    // Only adding or removing changes what the page shows; edits are just saved.
-    if (had !== instanceId in layout.own) this.commit();
-    else this.write();
+    this.commit();
   }
 
   /** The shared settings kept aside while the active layout uses its own for `instanceId`. */
@@ -508,7 +499,12 @@ export class LayoutsStore {
   setShared(instanceId: string, settings: LayoutOverlaySettings | undefined): void {
     if (settings === undefined) delete this.data.shared[instanceId];
     else this.data.shared[instanceId] = structuredClone(settings);
-    this.write();
+    this.commit();
+  }
+
+  /** The shared copies kept aside (see LayoutsFile.shared). */
+  sharedAll(): Record<string, LayoutOverlaySettings> {
+    return structuredClone(this.data.shared);
   }
 
   /** Puts back a layout's positions and on/off states (cancelling an edit). */

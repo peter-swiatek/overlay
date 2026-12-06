@@ -2,12 +2,16 @@ import type { OverlayInstanceSettings } from "@overlay/overlays/contract";
 import {
   DEFAULT_LAYOUT_ID,
   EMPTY_SIM_CONTEXT,
+  SHARED_SETTINGS,
   isEmptySimContext,
   type LayoutsState,
   type SimContext,
 } from "../shared/layout-types";
 import type { Layout } from "./layout";
 import { ContextChangeTracker, pickLayout } from "./layout-match";
+import type { OverlayManifest, OverlaySettingsPatch } from "@overlay/overlays/contract";
+import { manifestForInstance } from "@overlay/overlays/instances";
+import { applySettingsPatch } from "@overlay/overlays/settings";
 import { layoutSettingsOf, type LayoutOverlaySettings, type LayoutsStore } from "./layouts-store";
 
 /** The parts of the overlay manager a switch drives. */
@@ -42,6 +46,8 @@ export interface LayoutSwitcherDeps {
   store: LayoutsStore;
   overlays: SwitchableOverlays;
   settings: SwitchableSettings;
+  /** For checking and applying settings patches to copies kept per layout. */
+  manifests?: readonly OverlayManifest[];
   /** Called after anything the Layouts page shows changed. */
   onStateChange?: (state: LayoutsState) => void;
 }
@@ -83,6 +89,7 @@ export class LayoutSwitcher {
       autoSwitch: store.autoSwitch,
       context: { ...this.context },
       editingId: this.editing?.id ?? null,
+      shared: store.sharedAll(),
     };
   }
 
@@ -193,6 +200,66 @@ export class LayoutSwitcher {
       if (next === undefined) store.setShared(id, undefined);
       if (apply) this.applyOverlaySettings(id, apply);
     }
+  }
+
+  /**
+   * Edits an overlay's settings as one layout has them: `target` is a layout id (its own copy) or
+   * SHARED_SETTINGS. Whatever is on screen changes at once; a copy not on screen is patched where
+   * it is kept. The name and on/off are not part of a layout's copy: they always go to the overlay.
+   */
+  updateSettings(target: string, instanceId: string, patch: OverlaySettingsPatch): boolean {
+    const { store, settings } = this.deps;
+    const live = settings.getAll()[instanceId];
+    const manifest = manifestForInstance(instanceId, this.deps.manifests ?? []);
+    if (!live || !manifest) return false;
+    const activeOwn = store.ownOf(store.activeId, instanceId) !== undefined;
+    const kept =
+      target === SHARED_SETTINGS
+        ? activeOwn
+          ? store.sharedOf(instanceId)
+          : undefined
+        : target === store.activeId
+          ? undefined
+          : store.ownOf(target, instanceId);
+    if (target !== SHARED_SETTINGS && !store.ownOf(target, instanceId)) return false;
+    const { enabled, name, ...rest } = patch;
+    if (enabled !== undefined || name !== undefined) {
+      settings.update(instanceId, {
+        ...(enabled !== undefined ? { enabled } : {}),
+        ...(name !== undefined ? { name } : {}),
+      });
+    }
+    if (kept === undefined) {
+      // On screen: the overlay settings themselves (a change in the active layout's own copy is
+      // saved into it by the change listener).
+      if (Object.keys(rest).length > 0) settings.update(instanceId, rest);
+      return true;
+    }
+    const next = applySettingsPatch(manifest, { ...live, ...kept }, rest);
+    const copy = layoutSettingsOf(next);
+    if (target === SHARED_SETTINGS) store.setShared(instanceId, copy);
+    else store.setOwn(target, instanceId, copy);
+    return true;
+  }
+
+  /**
+   * Copies an overlay's settings as they are on screen to other layouts: each gets them as its own
+   * settings and the overlay turned on; with `shared` they also become the shared settings.
+   */
+  copySettings(instanceId: string, layoutIds: readonly string[], shared: boolean): boolean {
+    const { store, settings } = this.deps;
+    const live = settings.getAll()[instanceId];
+    if (!live) return false;
+    const copy = layoutSettingsOf(live);
+    for (const id of layoutIds) {
+      if (!store.get(id) || id === store.activeId) continue;
+      store.setOwn(id, instanceId, copy);
+      this.setEnabled(id, instanceId, true);
+    }
+    if (shared && store.ownOf(store.activeId, instanceId) !== undefined) {
+      store.setShared(instanceId, copy);
+    }
+    return true;
   }
 
   private applyOverlaySettings(id: string, s: LayoutOverlaySettings): void {
