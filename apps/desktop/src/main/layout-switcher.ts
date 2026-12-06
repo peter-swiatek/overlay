@@ -2,6 +2,7 @@ import type { OverlayInstanceSettings } from "@overlay/overlays/contract";
 import {
   DEFAULT_LAYOUT_ID,
   EMPTY_SIM_CONTEXT,
+  isEmptySimContext,
   type LayoutsState,
   type SimContext,
 } from "../shared/layout-types";
@@ -15,6 +16,18 @@ export interface SwitchableOverlays {
   flushSave(): void;
   /** Moves the open windows to the new layout's bounds; later saves go to it. */
   replaceLayout(bounds: Layout): void;
+  /** Overlays unlocked for dragging and resizing. */
+  readonly isEditMode: boolean;
+  setEditMode(editing: boolean): void;
+}
+
+/** A layout whose positions are being edited on their own (see LayoutSwitcher.beginEdit). */
+interface EditSession {
+  id: string;
+  /** The layout that was active before; it comes back when automatic switching is off. */
+  returnTo: string;
+  /** The layout as it was, put back by Cancel. */
+  saved: { bounds: Layout; enabled: Record<string, boolean> };
 }
 
 /** The parts of the overlay settings store a switch uses. */
@@ -43,6 +56,7 @@ export class LayoutSwitcher {
   private readonly tracker = new ContextChangeTracker();
   /** True while a switch sets the on/off states, which are the new layout's already. */
   private applying = false;
+  private editing: EditSession | null = null;
 
   constructor(private readonly deps: LayoutSwitcherDeps) {}
 
@@ -65,7 +79,78 @@ export class LayoutSwitcher {
       activeId: store.activeId,
       autoSwitch: store.autoSwitch,
       context: { ...this.context },
+      editingId: this.editing?.id ?? null,
     };
+  }
+
+  get editingId(): string | null {
+    return this.editing?.id ?? null;
+  }
+
+  /**
+   * Edits one layout's positions on its own: it is shown (its overlays at its saved positions),
+   * the overlays are unlocked and automatic switching pauses, so every drag and resize is saved
+   * into that layout only. End with `endEdit`.
+   */
+  beginEdit(id: string): boolean {
+    const { store, overlays } = this.deps;
+    const target = store.get(id);
+    if (!target) return false;
+    if (this.editing?.id === id) return true;
+    const returnTo = this.editing?.returnTo ?? store.activeId;
+    if (this.editing) this.finishEdit(true);
+    // Pending saves belong to the layout that is on screen now.
+    overlays.flushSave();
+    this.editing = {
+      id,
+      returnTo,
+      saved: { bounds: structuredClone(target.bounds), enabled: { ...target.enabled } },
+    };
+    this.activate(id);
+    if (!overlays.isEditMode) overlays.setEditMode(true);
+    this.notify();
+    return true;
+  }
+
+  /**
+   * Ends editing: `keep` false (Cancel) puts the layout back as it was. Then the layout for the
+   * current session comes back (or, with automatic switching off, the one that was active before).
+   */
+  endEdit(keep: boolean): boolean {
+    if (!this.editing) return false;
+    const { returnTo } = this.editing;
+    this.finishEdit(keep);
+    const { store } = this.deps;
+    if (store.autoSwitch && !isEmptySimContext(this.context)) {
+      this.tracker.reset();
+      this.tracker.observe(this.context);
+      this.activate(pickLayout(store.list(), this.context, DEFAULT_LAYOUT_ID));
+    } else {
+      this.activate(store.get(returnTo) ? returnTo : DEFAULT_LAYOUT_ID);
+    }
+    this.notify();
+    return true;
+  }
+
+  /** The overlays were locked some other way (tray, shortcut, top bar): that ends editing too. */
+  onEditModeChanged(editing: boolean): void {
+    if (!editing && this.editing) this.endEdit(true);
+  }
+
+  private finishEdit(keep: boolean): void {
+    const session = this.editing;
+    if (!session) return;
+    const { store, overlays } = this.deps;
+    this.editing = null;
+    overlays.flushSave();
+    if (overlays.isEditMode) overlays.setEditMode(false);
+    if (!keep && store.get(session.id)) {
+      store.restore(session.id, session.saved);
+      if (store.activeId === session.id) {
+        overlays.replaceLayout(session.saved.bounds);
+        this.applyEnabled();
+      }
+    }
   }
 
   /** Makes `id` the active layout and applies it. Returns false for an unknown id. */
@@ -108,10 +193,17 @@ export class LayoutSwitcher {
     }
   }
 
-  /** A new group copying the active one; it becomes active (nothing moves). */
-  create(): string | undefined {
-    const id = this.deps.store.createFromActive();
-    if (id !== undefined) this.activate(id);
+  /**
+   * A new layout copying the active one's positions and overlays, with `match` as its conditions.
+   * With automatic switching on, it takes over when it is now the best match for the session.
+   */
+  create(match?: unknown, name?: unknown): string | undefined {
+    const { store } = this.deps;
+    const id = store.createFromActive(match, name);
+    // A layout made for the current session takes over at once (its positions are the same).
+    if (id !== undefined && store.autoSwitch && !this.editing && !isEmptySimContext(this.context)) {
+      this.activate(pickLayout(store.list(), this.context, DEFAULT_LAYOUT_ID));
+    }
     return id;
   }
 
@@ -127,6 +219,7 @@ export class LayoutSwitcher {
   remove(id: string): boolean {
     const { store } = this.deps;
     if (id === DEFAULT_LAYOUT_ID || !store.get(id)) return false;
+    if (this.editing?.id === id) this.endEdit(true);
     if (store.activeId === id) this.activate(DEFAULT_LAYOUT_ID);
     return store.remove(id);
   }
@@ -158,7 +251,8 @@ export class LayoutSwitcher {
 
   private evaluate(): void {
     const { store } = this.deps;
-    if (!store.autoSwitch || !this.tracker.observe(this.context)) return;
+    // Paused while a layout is being edited; endEdit picks the right one afterwards.
+    if (this.editing || !store.autoSwitch || !this.tracker.observe(this.context)) return;
     this.activate(pickLayout(store.list(), this.context, DEFAULT_LAYOUT_ID));
   }
 

@@ -117,7 +117,9 @@ const api: OverlayApi = {
   layouts: {
     get: () => ipcRenderer.invoke(IPC.layoutsGet),
     activate: (id) => ipcRenderer.invoke(IPC.layoutsActivate, id),
-    create: () => ipcRenderer.invoke(IPC.layoutsCreate),
+    create: (match, name) => ipcRenderer.invoke(IPC.layoutsCreate, match, name),
+    editBegin: (id) => ipcRenderer.invoke(IPC.layoutsEditBegin, id),
+    editEnd: (keep) => ipcRenderer.invoke(IPC.layoutsEditEnd, keep),
     duplicate: (id) => ipcRenderer.invoke(IPC.layoutsDuplicate, id),
     rename: (id, name) => ipcRenderer.invoke(IPC.layoutsRename, id, name),
     remove: (id) => ipcRenderer.invoke(IPC.layoutsRemove, id),

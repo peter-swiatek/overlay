@@ -43,6 +43,11 @@ export interface SessionInfo {
    * Absent in states recorded before it.
    */
   trackCategory?: TrackCategory | null;
+  /**
+   * iRacing: "series:<SeriesID>" or "league:<LeagueID>"; null when none or for LMU (it has no
+   * series). Absent in states recorded before it.
+   */
+  seriesKey?: string | null;
   phase: SessionPhase | null;
   timing: SessionTiming | null;
   /** Seconds left; null when the session is lap-limited or unknown. */
@@ -474,6 +479,7 @@ export function emptySimState(source: SimSource = "mock"): SimState {
       trackName: null,
       trackConfig: null,
       trackCategory: null,
+      seriesKey: null,
       trackLengthM: null,
       pitSpeedLimitMps: null,
       incidentLimit: null,

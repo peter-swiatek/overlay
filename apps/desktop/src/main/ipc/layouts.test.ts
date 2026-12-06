@@ -28,6 +28,9 @@ function fakeSwitcher() {
     setMatch: vi.fn(),
     setAutoSwitch: vi.fn(),
     setEnabled: vi.fn(),
+    beginEdit: vi.fn(),
+    endEdit: vi.fn(),
+    editingId: null,
   };
 }
 
@@ -37,7 +40,7 @@ describe("layout IPC", () => {
     for (const channel of Object.keys(handlers)) {
       expect(() => handlers[channel]?.(from("overlay"))).toThrow(/Rejected IPC/);
     }
-    expect(Object.keys(handlers)).toHaveLength(9);
+    expect(Object.keys(handlers)).toHaveLength(11);
   });
 
   it("passes valid arguments on and answers with the new state", () => {
@@ -57,6 +60,12 @@ describe("layout IPC", () => {
     expect(sw.setMatch).toHaveBeenCalledWith("layout-1", { game: "lmu" });
     expect(sw.setAutoSwitch).toHaveBeenCalledWith(false);
     expect(sw.create).toHaveBeenCalled();
+    handlers[IPC.layoutsEditBegin]?.(from("settings"), "layout-1");
+    handlers[IPC.layoutsEditEnd]?.(from("settings"), false);
+    handlers[IPC.layoutsEditEnd]?.(from("settings"), "no");
+    expect(sw.beginEdit).toHaveBeenCalledWith("layout-1");
+    expect(sw.endEdit).toHaveBeenCalledTimes(1);
+    expect(sw.endEdit).toHaveBeenCalledWith(false);
   });
 
   it("ignores malformed arguments", () => {

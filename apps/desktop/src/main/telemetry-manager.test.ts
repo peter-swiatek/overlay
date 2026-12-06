@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SimContext } from "../shared/layout-types";
+import { EMPTY_SIM_CONTEXT, type SimContext } from "../shared/layout-types";
 import type { TelemetryCommand, TelemetryEvent } from "../shared/telemetry-types";
 import {
   RESTART_BASE_MS,
@@ -424,7 +424,10 @@ describe("TelemetryManager", () => {
     h.manager.start();
     const context: SimContext = {
       sim: "lmu",
+      seriesKey: null,
       carName: "Oreca 07",
+      carClass: "LMP2",
+      trackName: "Spa",
       carType: null,
       sessionType: "race",
       testData: false,
@@ -443,13 +446,7 @@ describe("TelemetryManager", () => {
     expect(h.manager.getContext()).toEqual(context);
     expect(h.statuses).toEqual([]);
     h.children[0]?.exit();
-    expect(h.contexts.at(-1)).toEqual({
-      sim: null,
-      carName: null,
-      carType: null,
-      sessionType: null,
-      testData: false,
-    });
+    expect(h.contexts.at(-1)).toEqual(EMPTY_SIM_CONTEXT);
     expect(h.manager.getContext().sim).toBeNull();
   });
 });

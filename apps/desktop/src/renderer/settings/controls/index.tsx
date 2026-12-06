@@ -391,11 +391,16 @@ export function Button({
   onClick,
   variant = "secondary",
   disabled,
+  title,
+  expanded,
 }: {
   children?: ReactNode;
   onClick?: () => void;
   variant?: "primary" | "secondary" | "danger";
   disabled?: boolean;
+  title?: string;
+  /** For a button that opens a menu: whether it is open. */
+  expanded?: boolean;
 }) {
   return (
     <button
@@ -403,6 +408,8 @@ export function Button({
       className="ctl-button"
       data-variant={variant}
       disabled={disabled}
+      title={title}
+      aria-expanded={expanded}
       onClick={onClick}
     >
       {children}

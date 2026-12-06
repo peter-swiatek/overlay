@@ -3,7 +3,13 @@ import { FIXTURE_DIR, loadSlice } from "./slice-support";
 import { performance } from "node:perf_hooks";
 import { IracingDecoder, VarType, decodeSessionYaml } from "./decoder";
 import { syntheticLayout } from "./synthetic";
-import { SessionInfoCache, hexColour, mapSessionType, parseSessionYaml } from "./session-yaml";
+import {
+  SessionInfoCache,
+  hexColour,
+  mapSessionType,
+  parseSessionYaml,
+  seriesKeyOf,
+} from "./session-yaml";
 
 function yamlWithDrivers(driverLines: string[], extra = ""): string {
   return [
@@ -559,5 +565,19 @@ describe("parseSessionYaml sector boundaries (SplitTimeInfo)", () => {
     expect(parseSessionYaml(slice.yamlTexts[0] ?? "").sectorStartPcts).toEqual([
       0, 0.184456, 0.337214, 0.504637, 0.734279, 0.829332,
     ]);
+  });
+});
+
+describe("seriesKeyOf", () => {
+  it("prefers the series, then the league; 0 means none", () => {
+    expect(seriesKeyOf(447, 0)).toBe("series:447");
+    expect(seriesKeyOf(0, 1234)).toBe("league:1234");
+    expect(seriesKeyOf(0, 0)).toBeNull();
+    expect(seriesKeyOf(null, null)).toBeNull();
+  });
+
+  it("reads WeekendInfo SeriesID and LeagueID", () => {
+    const info = parseSessionYaml("WeekendInfo:\n SeriesID: 0\n LeagueID: 77\n");
+    expect(info.seriesKey).toBe("league:77");
   });
 });

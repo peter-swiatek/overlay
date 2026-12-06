@@ -12,7 +12,9 @@ import {
   MAX_LAYOUT_NAME,
   SIM_LABELS,
   offeredForGame,
+  defaultSeriesName,
   type LayoutMatch,
+  type LayoutSeries,
   type LayoutView,
 } from "../shared/layout-types";
 import { readJsonFile, writeJsonFileAtomic } from "./json-file";
@@ -20,7 +22,7 @@ import { parseLayout, type Layout } from "./layout";
 import { sameCarName } from "./layout-match";
 
 /**
- * One overlay group (stored as a layout): where every placed instance sits, which instances are
+ * One layout: where every placed instance sits, which instances are
  * on, and when the group is picked.
  */
 export interface StoredLayout {
@@ -48,7 +50,7 @@ function isObj(value: unknown): value is Record<string, unknown> {
 }
 
 export function emptyMatch(): LayoutMatch {
-  return { game: null, sessions: [], carTypes: [], cars: [] };
+  return { game: null, series: [], sessions: [], carTypes: [], classes: [], cars: [], tracks: [] };
 }
 
 /** A trimmed name of at most MAX_LAYOUT_NAME characters; undefined when empty or not a string. */
@@ -78,13 +80,32 @@ export function parseCars(value: unknown): string[] {
   return cars;
 }
 
+/** Series entries with a known key shape, de-duplicated by key; a missing name gets the default. */
+export function parseSeries(value: unknown): LayoutSeries[] {
+  if (!Array.isArray(value)) return [];
+  const series: LayoutSeries[] = [];
+  for (const item of value) {
+    if (!isObj(item)) continue;
+    const key = item["key"];
+    if (typeof key !== "string" || !/^(series|league):\d{1,9}$/.test(key)) continue;
+    if (series.some((s) => s.key === key)) continue;
+    const name =
+      typeof item["name"] === "string" ? item["name"].trim().slice(0, MAX_CAR_NAME).trim() : "";
+    series.push({ key, name: name === "" ? defaultSeriesName(key) : name });
+    if (series.length >= MAX_LAYOUT_CARS) break;
+  }
+  return series;
+}
+
 function parseGame(value: unknown): SimName | null {
   return LAYOUT_SIMS.find((s) => s === value) ?? null;
 }
 
-/** Car types are iRacing only: a Le Mans Ultimate group has none. */
+/** Series and car types are iRacing only: a Le Mans Ultimate layout has none. */
 function withoutLmuCarTypes(match: LayoutMatch): LayoutMatch {
-  return match.game === "lmu" && match.carTypes.length > 0 ? { ...match, carTypes: [] } : match;
+  return match.game === "lmu" && (match.carTypes.length > 0 || match.series.length > 0)
+    ? { ...match, carTypes: [], series: [] }
+    : match;
 }
 
 /**
@@ -98,9 +119,12 @@ export function parseMatch(value: unknown): LayoutMatch {
     "game" in value ? parseGame(value["game"]) : legacySims.length === 1 ? legacySims[0]! : null;
   return withoutLmuCarTypes({
     game,
+    series: parseSeries(value["series"]),
     sessions: pickKnown(value["sessions"], LAYOUT_SESSION_TYPES),
     carTypes: pickKnown(value["carTypes"], CAR_TYPES),
+    classes: parseCars(value["classes"]),
     cars: parseCars(value["cars"]),
+    tracks: parseCars(value["tracks"]),
   });
 }
 
@@ -110,9 +134,12 @@ export function patchMatch(current: LayoutMatch, patch: unknown): LayoutMatch {
   const parsed = parseMatch({ game: null, ...patch });
   return withoutLmuCarTypes({
     game: "game" in patch ? parsed.game : current.game,
+    series: "series" in patch ? parsed.series : current.series,
     sessions: "sessions" in patch ? parsed.sessions : current.sessions,
     carTypes: "carTypes" in patch ? parsed.carTypes : current.carTypes,
+    classes: "classes" in patch ? parsed.classes : current.classes,
     cars: "cars" in patch ? parsed.cars : current.cars,
+    tracks: "tracks" in patch ? parsed.tracks : current.tracks,
   });
 }
 
@@ -138,7 +165,7 @@ function parseStoredLayout(
   const isDefault = id === DEFAULT_LAYOUT_ID;
   return {
     id,
-    name: isDefault ? FALLBACK_GROUP_NAME : (parseLayoutName(value["name"]) ?? "Group"),
+    name: isDefault ? FALLBACK_GROUP_NAME : (parseLayoutName(value["name"]) ?? "Layout"),
     // The fallback group is used when nothing else matches; it has no conditions.
     match: isDefault ? emptyMatch() : parseMatch(value["match"]),
     enabled: parseEnabled(value["enabled"], manifests),
@@ -256,8 +283,8 @@ export function nextLayoutId(ids: Iterable<string>): string {
   return `layout-${n}`;
 }
 
-/** "Group 1", "Group 2", ... : the first such name nobody uses yet. */
-export function nextLayoutName(names: Iterable<string>, base = "Group"): string {
+/** "Layout 1", "Layout 2", ... : the first such name nobody uses yet. */
+export function nextLayoutName(names: Iterable<string>, base = "Layout"): string {
   const taken = new Set([...names].map((n) => n.toLowerCase()));
   let n = 1;
   while (taken.has(`${base} ${n}`.toLowerCase())) n += 1;
@@ -390,18 +417,35 @@ export class LayoutsStore {
     return id;
   }
 
-  /** A new group that copies the active one, with a fresh name and no conditions. */
-  createFromActive(): string | undefined {
+  /**
+   * A new layout that copies the active one's positions and overlays, with `match` as its
+   * conditions (none by default) and `name` or a fresh "Layout <n>" name.
+   */
+  createFromActive(match?: unknown, name?: unknown): string | undefined {
     const id = this.duplicate(
       this.data.activeId,
-      nextLayoutName(this.data.layouts.map((l) => l.name)),
+      parseLayoutName(name) ?? nextLayoutName(this.data.layouts.map((l) => l.name)),
     );
     const created = id === undefined ? undefined : this.get(id);
     if (created) {
-      created.match = emptyMatch();
+      created.match = patchMatch(emptyMatch(), match);
+      // Overlays the new layout's game does not offer start off.
+      for (const key of Object.keys(created.enabled)) {
+        if (!isOnIn(created, key, this.options.manifests)) created.enabled[key] = false;
+      }
       this.commit();
     }
     return id;
+  }
+
+  /** Puts back a layout's positions and on/off states (cancelling an edit). */
+  restore(id: string, saved: Pick<StoredLayout, "bounds" | "enabled">): boolean {
+    const layout = this.get(id);
+    if (!layout) return false;
+    layout.bounds = structuredClone(saved.bounds);
+    layout.enabled = { ...saved.enabled };
+    this.commit();
+    return true;
   }
 
   /** Renames a group (not the fallback). Returns false when nothing changed. */

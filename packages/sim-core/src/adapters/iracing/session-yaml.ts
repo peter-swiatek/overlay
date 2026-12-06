@@ -64,6 +64,11 @@ export interface IracingSessionInfo {
   teamRacing?: boolean | null;
   /** WeekendInfo Category: road, oval, dirt road or dirt oval; null when missing or unknown. */
   trackCategory?: TrackCategory | null;
+  /**
+   * Which championship the session belongs to: "series:<SeriesID>" for an official series,
+   * "league:<LeagueID>" for a league session, null otherwise (test drives, hosted sessions).
+   */
+  seriesKey?: string | null;
   /** DriverInfo DriverPitTrkPct: lap distance (0..1) of the player's pit stall. */
   pitStallLapDistPct?: number | null;
   /** DriverInfo DriverSetupName: the loaded setup's file name; null when missing or empty. */
@@ -117,6 +122,7 @@ export function parseSessionYaml(text: string): IracingSessionInfo {
     ),
     teamRacing: flag(weekend["TeamRacing"]),
     trackCategory: parseTrackCategory(str(weekend["Category"])),
+    seriesKey: seriesKeyOf(int(weekend["SeriesID"]), int(weekend["LeagueID"])),
     pitStallLapDistPct: fraction(driver["DriverPitTrkPct"]),
     setupName: str(trimmed(driver["DriverSetupName"])),
     setupModified: flag(driver["DriverSetupIsModified"]),
@@ -400,4 +406,11 @@ function asDict(value: unknown): Dict {
 
 function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+/** "series:<id>" for an official series, else "league:<id>" for a league, else null (0 = none). */
+export function seriesKeyOf(seriesId: number | null, leagueId: number | null): string | null {
+  if (seriesId !== null && seriesId > 0) return `series:${seriesId}`;
+  if (leagueId !== null && leagueId > 0) return `league:${leagueId}`;
+  return null;
 }

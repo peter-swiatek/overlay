@@ -93,6 +93,7 @@ let appSettings: AppSettingsStore | undefined;
 /** True once the app is quitting, so closing the main window really closes it. */
 let quitting = false;
 let overlays: OverlayManager | undefined;
+let layoutSwitcher: LayoutSwitcher | undefined;
 let tray: AppTray | undefined;
 let capture: CaptureManager | undefined;
 let telemetry: TelemetryManager | undefined;
@@ -389,6 +390,7 @@ if (!app.requestSingleInstanceLock()) {
       onStateChange: () => {
         notifyAppState();
         webPages?.setEditMode(overlays?.isEditMode ?? false);
+        layoutSwitcher?.onEditModeChanged(overlays?.isEditMode ?? false);
         syncTwitchChat();
       },
       onLayoutSaved: () => {
@@ -421,6 +423,7 @@ if (!app.requestSingleInstanceLock()) {
       onStateChange: (state) => sendToMain(IPC.layoutsChanged, state),
     });
     switcher.start();
+    layoutSwitcher = switcher;
     registerLayoutIpc(ctx, switcher);
     let contextTimer: NodeJS.Timeout | undefined;
 

@@ -4,13 +4,19 @@ import { ContextChangeTracker, matchScore, pickLayout, sameCarName } from "./lay
 
 const match = (m: Partial<LayoutMatch> = {}): LayoutMatch => ({
   game: null,
+  series: [],
   sessions: [],
   carTypes: [],
+  classes: [],
   cars: [],
+  tracks: [],
   ...m,
 });
 const ctx = (c: Partial<SimContext> = {}): SimContext => ({
   sim: "iracing",
+  seriesKey: null,
+  carClass: null,
+  trackName: null,
   carName: "Porsche 911 GT3 R (992)",
   carType: "sports",
   sessionType: "race",
@@ -25,17 +31,47 @@ describe("matchScore", () => {
     expect(matchScore(match(), EMPTY_SIM_CONTEXT)).toBe(0);
   });
 
-  it("adds car 8, car type 4, session 2 and game 1 for each set condition that matches", () => {
+  it("adds the weight of each set condition that matches", () => {
     expect(matchScore(match({ game: "iracing" }), ctx())).toBe(1);
     expect(matchScore(match({ sessions: ["race", "qualifying"] }), ctx())).toBe(2);
     expect(matchScore(match({ carTypes: ["sports", "formula"] }), ctx())).toBe(4);
-    expect(matchScore(match({ cars: [PORSCHE] }), ctx())).toBe(8);
+    expect(matchScore(match({ cars: [PORSCHE] }), ctx())).toBe(32);
     expect(
       matchScore(
         match({ game: "iracing", sessions: ["race"], carTypes: ["sports"], cars: [PORSCHE] }),
         ctx(),
       ),
-    ).toBe(15);
+    ).toBe(39);
+  });
+
+  it("matches series by key, and car classes and tracks by name", () => {
+    const imsa = ctx({ seriesKey: "series:447", carClass: "GTP", trackName: "Daytona Road" });
+    const series = [{ key: "series:447", name: "IMSA" }];
+    expect(matchScore(match({ series }), imsa)).toBe(16);
+    expect(matchScore(match({ series }), ctx({ seriesKey: "series:1" }))).toBeNull();
+    expect(matchScore(match({ series }), ctx())).toBeNull();
+    expect(matchScore(match({ classes: ["gtp"] }), imsa)).toBe(8);
+    expect(matchScore(match({ classes: ["LMP2"] }), imsa)).toBeNull();
+    expect(matchScore(match({ tracks: [" daytona road"] }), imsa)).toBe(4);
+    expect(matchScore(match({ tracks: ["Spa"] }), imsa)).toBeNull();
+    expect(matchScore(match({ series, sessions: ["race"] }), imsa)).toBe(18);
+  });
+
+  it("prefers a series layout over a car type layout, and the series race layout over both", () => {
+    const imsa = ctx({ seriesKey: "series:447" });
+    const series = [{ key: "series:447", name: "IMSA" }];
+    const layouts = [
+      { id: "sports", match: match({ carTypes: ["sports"] }) },
+      { id: "imsa", match: match({ series }) },
+      { id: "imsa-race", match: match({ series, sessions: ["race"] }) },
+      { id: "imsa-quali", match: match({ series, sessions: ["qualifying"] }) },
+    ];
+    expect(pickLayout(layouts, imsa, "default")).toBe("imsa-race");
+    expect(pickLayout(layouts, ctx({ ...imsa, sessionType: "qualifying" }), "default")).toBe(
+      "imsa-quali",
+    );
+    expect(pickLayout(layouts, ctx({ ...imsa, sessionType: "practice" }), "default")).toBe("imsa");
+    expect(pickLayout(layouts, ctx(), "default")).toBe("sports");
   });
 
   it("excludes a group when any set condition does not match", () => {
@@ -55,7 +91,7 @@ describe("matchScore", () => {
 
   it("compares car names without case or surrounding spaces", () => {
     expect(sameCarName(" porsche 911 gt3 r (992) ", PORSCHE)).toBe(true);
-    expect(matchScore(match({ cars: ["porsche 911 GT3 R (992)"] }), ctx())).toBe(8);
+    expect(matchScore(match({ cars: ["porsche 911 GT3 R (992)"] }), ctx())).toBe(32);
   });
 
   it("matches the Testing session type like any other", () => {

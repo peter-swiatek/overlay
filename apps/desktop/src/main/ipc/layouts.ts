@@ -30,9 +30,20 @@ export function createLayoutIpcHandlers(
     [IPC.layoutsGet]: handle(IPC.layoutsGet, () => undefined),
     [IPC.layoutsActivate]: handle(
       IPC.layoutsActivate,
-      withId((id) => switcher.activate(id)),
+      withId((id) => {
+        // Picking another layout while one is being edited ends the edit (keeping it).
+        if (switcher.editingId !== null && switcher.editingId !== id) switcher.endEdit(true);
+        switcher.activate(id);
+      }),
     ),
-    [IPC.layoutsCreate]: handle(IPC.layoutsCreate, () => switcher.create()),
+    [IPC.layoutsCreate]: handle(IPC.layoutsCreate, (match, name) => switcher.create(match, name)),
+    [IPC.layoutsEditBegin]: handle(
+      IPC.layoutsEditBegin,
+      withId((id) => switcher.beginEdit(id)),
+    ),
+    [IPC.layoutsEditEnd]: handle(IPC.layoutsEditEnd, (keep) => {
+      if (typeof keep === "boolean") switcher.endEdit(keep);
+    }),
     [IPC.layoutsDuplicate]: handle(
       IPC.layoutsDuplicate,
       withId((id) => switcher.duplicate(id)),

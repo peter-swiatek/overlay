@@ -195,6 +195,10 @@ export const IPC = {
   layoutsSetAutoSwitch: "layouts:set-auto-switch",
   /** Main window only: takes a group id, an instance id and on/off. */
   layoutsSetEnabled: "layouts:set-enabled",
+  /** Main window only: edits one layout's positions on its own (takes the layout id). */
+  layoutsEditBegin: "layouts:edit-begin",
+  /** Main window only: ends editing; takes `keep` (false puts the layout back as it was). */
+  layoutsEditEnd: "layouts:edit-end",
   /** Main window only: the update view; check now; restart to install; include test builds. */
   updatesGet: "updates:get",
   updatesCheck: "updates:check",
@@ -301,11 +305,14 @@ export interface OverlayApi {
     onStatus(callback: (status: TelemetryEvent) => void): () => void;
     onSourceChanged(callback: (view: TelemetrySourceView) => void): () => void;
   };
-  /** Main window only: the overlay groups and the automatic switch. Each call returns the new state. */
+  /** Main window only: the layouts and the automatic switch. Each call returns the new state. */
   layouts: {
     get(): Promise<LayoutsState>;
     activate(id: string): Promise<LayoutsState>;
-    create(): Promise<LayoutsState>;
+    /** A new layout with `match` as its conditions (none when left out). */
+    create(match?: Partial<LayoutMatch>, name?: string): Promise<LayoutsState>;
+    editBegin(id: string): Promise<LayoutsState>;
+    editEnd(keep: boolean): Promise<LayoutsState>;
     duplicate(id: string): Promise<LayoutsState>;
     rename(id: string, name: string): Promise<LayoutsState>;
     remove(id: string): Promise<LayoutsState>;

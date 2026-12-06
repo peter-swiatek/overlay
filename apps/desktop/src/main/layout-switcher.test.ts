@@ -14,6 +14,9 @@ const at = (x: number): Layout => ({
 });
 const ctx = (c: Partial<SimContext> = {}): SimContext => ({
   sim: "iracing",
+  seriesKey: null,
+  carClass: null,
+  trackName: null,
   carName: "Dallara P217",
   carType: "sports",
   sessionType: "race",
@@ -27,6 +30,7 @@ let store: LayoutsStore;
 let calls: string[];
 let current: Layout;
 let switcher: LayoutSwitcher;
+let editMode = false;
 const onState = vi.fn();
 
 beforeEach(() => {
@@ -42,6 +46,7 @@ beforeEach(() => {
     currentSettings: () => settings.getAll(),
   });
   calls = [];
+  editMode = false;
   current = store.active().bounds;
   onState.mockReset();
   switcher = new LayoutSwitcher({
@@ -56,6 +61,14 @@ beforeEach(() => {
       replaceLayout: (bounds) => {
         calls.push("replace");
         current = structuredClone(bounds);
+      },
+      get isEditMode() {
+        return editMode;
+      },
+      setEditMode: (on) => {
+        calls.push(on ? "unlock" : "lock");
+        editMode = on;
+        switcher.onEditModeChanged(on);
       },
     },
     onStateChange: onState,
@@ -163,10 +176,72 @@ describe("LayoutSwitcher", () => {
     expect(switcher.remove("default")).toBe(false);
   });
 
-  it("makes a new layout from the active one and activates it", () => {
-    const id = switcher.create() ?? "";
-    expect(switcher.state().activeId).toBe(id);
-    expect(store.get(id)?.enabled).toEqual(store.get("default")?.enabled);
+  it("makes a new layout from the active one; it takes over when it fits the session best", () => {
+    const plain = switcher.create() ?? "";
+    expect(store.get(plain)?.enabled).toEqual(store.get("default")?.enabled);
+    expect(switcher.state().activeId).toBe("default");
+    switcher.setContext(ctx({ seriesKey: "series:447" }));
+    const imsa =
+      switcher.create({ game: "iracing", series: [{ key: "series:447", name: "IMSA" }] }, "IMSA") ??
+      "";
+    expect(store.get(imsa)?.name).toBe("IMSA");
+    expect(store.get(imsa)?.match.series).toEqual([{ key: "series:447", name: "IMSA" }]);
+    expect(switcher.state().activeId).toBe(imsa);
+  });
+
+  describe("editing one layout's positions", () => {
+    it("shows the layout unlocked, saves only into it and pauses automatic switching", () => {
+      const race = makeRaceLayout();
+      switcher.setContext(ctx({ sessionType: "practice" }));
+      const before = switcher.state().activeId;
+      expect(before).toBe("layout-1");
+      expect(switcher.beginEdit(race)).toBe(true);
+      expect(switcher.state()).toMatchObject({ activeId: race, editingId: race });
+      expect(editMode).toBe(true);
+      expect(current).toEqual(at(900));
+      // A context change while editing does not switch away.
+      switcher.setContext(ctx({ sessionType: "qualifying" }));
+      expect(switcher.state().activeId).toBe(race);
+      // The drag lands in the edited layout only.
+      current = at(333);
+      const layoutOneBefore = structuredClone(store.get("layout-1")?.bounds);
+      expect(switcher.endEdit(true)).toBe(true);
+      expect(store.get(race)?.bounds).toEqual(at(333));
+      expect(store.get("layout-1")?.bounds).toEqual(layoutOneBefore);
+      expect(editMode).toBe(false);
+      // The layout for the session comes back.
+      expect(switcher.state()).toMatchObject({ activeId: "layout-1", editingId: null });
+    });
+
+    it("cancel puts the layout back as it was", () => {
+      const race = makeRaceLayout();
+      switcher.beginEdit(race);
+      current = at(444);
+      settings.update("fuel", { enabled: true });
+      switcher.endEdit(false);
+      expect(store.get(race)?.bounds).toEqual(at(900));
+      expect(store.get(race)?.enabled["fuel"]).toBe(false);
+      expect(switcher.state().activeId).toBe("default");
+    });
+
+    it("locking the overlays some other way ends the edit, keeping it", () => {
+      const race = makeRaceLayout();
+      switcher.beginEdit(race);
+      current = at(555);
+      editMode = false;
+      switcher.onEditModeChanged(false);
+      expect(switcher.state().editingId).toBeNull();
+      expect(store.get(race)?.bounds).toEqual(at(555));
+    });
+
+    it("returns to the layout that was on screen when automatic switching is off", () => {
+      const race = makeRaceLayout();
+      switcher.setAutoSwitch(false);
+      switcher.activate("layout-2");
+      switcher.beginEdit(race);
+      switcher.endEdit(true);
+      expect(switcher.state().activeId).toBe("layout-2");
+    });
   });
 
   it("turns an overlay on or off in the active group at once, and only in the data otherwise", () => {

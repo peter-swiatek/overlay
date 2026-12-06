@@ -61,13 +61,15 @@ export function LayoutsPage() {
     };
     return {
       activate: (id) => apply(api.activate(id)),
-      create: () => apply(api.create()),
+      create: (match) => apply(api.create(match)),
       duplicate: (id) => apply(api.duplicate(id)),
       rename: (id, name) => apply(api.rename(id, name)),
       remove: (id) => apply(api.remove(id)),
       setMatch: (id, patch) => apply(api.setMatch(id, patch)),
       setAutoSwitch: (on) => apply(api.setAutoSwitch(on)),
       setEnabled: (id, instanceId, on) => apply(api.setEnabled(id, instanceId, on)),
+      editBegin: (id) => apply(api.editBegin(id)),
+      editEnd: (keep) => apply(api.editEnd(keep)),
     };
   }, []);
 
