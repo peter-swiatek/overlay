@@ -93,6 +93,11 @@ export class StandingsTracker {
   private teamDrivers = new Map<number, Map<string, { iRating: number; laps: number }>>();
   /** Team events: each car's completed laps at the last frame, to credit new laps to its driver. */
   private teamLaps = new Map<number, number>();
+  /**
+   * Every car rated so far this race, so a car that retires or disconnects stays in the
+   * projection: the sim still classifies it, behind the cars that completed more laps.
+   */
+  private raceField = new Map<number, { classKey: string; iRating: number; laps: number }>();
 
   reset(): void {
     this.pit.clear();
@@ -111,6 +116,7 @@ export class StandingsTracker {
     this.sectorLogs.clear();
     this.teamDrivers.clear();
     this.teamLaps.clear();
+    this.raceField.clear();
   }
 
   /**
@@ -502,21 +508,50 @@ export class StandingsTracker {
       }
     }
 
-    // Projected iRating change per class from the live class order; races only.
+    // Projected iRating change per class from the live class order; races only. Cars that have
+    // left (retired or disconnected) keep their place in the field, slotted in ahead of the first
+    // running car with fewer completed laps, as the sim classifies them.
     if (race) {
-      const byClass = new Map<string, { carIdx: number; iRating: number; position: number }[]>();
+      type Rated = { carIdx: number; iRating: number; laps: number; pos: number };
+      const running = new Map<string, Rated[]>();
       for (let i = 0; i < n; i++) {
         const car = cars[i] as Car;
         const pos = (entries[i] as StandingsEntry).liveClassPosition;
         const rating = this.raceRating(car, state.session.teamRacing === true);
         if (pos === null || rating === null) continue;
-        const key = car.classId ?? "";
-        let list = byClass.get(key);
-        if (!list) byClass.set(key, (list = []));
-        list.push({ carIdx: car.carIdx, iRating: rating, position: pos });
+        const classKey = car.classId ?? "";
+        const laps =
+          car.lapsCompleted !== null && Number.isFinite(car.lapsCompleted)
+            ? car.lapsCompleted
+            : (this.raceField.get(car.carIdx)?.laps ?? 0);
+        this.raceField.set(car.carIdx, { classKey, iRating: rating, laps });
+        let list = running.get(classKey);
+        if (!list) running.set(classKey, (list = []));
+        list.push({ carIdx: car.carIdx, iRating: rating, laps, pos });
       }
-      for (const list of byClass.values()) {
-        const changes = projectIRatingChanges(list);
+      const gone = new Map<string, Rated[]>();
+      for (const [carIdx, r] of this.raceField) {
+        if (running.get(r.classKey)?.some((c) => c.carIdx === carIdx)) continue;
+        let list = gone.get(r.classKey);
+        if (!list) gone.set(r.classKey, (list = []));
+        list.push({ carIdx, iRating: r.iRating, laps: r.laps, pos: Infinity });
+      }
+      for (const [classKey, live] of running) {
+        live.sort((a, b) => a.pos - b.pos);
+        const left = (gone.get(classKey) ?? []).sort(
+          (a, b) => b.laps - a.laps || a.carIdx - b.carIdx,
+        );
+        const order: Rated[] = [];
+        let k = 0;
+        for (const c of live) {
+          while (k < left.length && (left[k] as Rated).laps > c.laps)
+            order.push(left[k++] as Rated);
+          order.push(c);
+        }
+        while (k < left.length) order.push(left[k++] as Rated);
+        const changes = projectIRatingChanges(
+          order.map((c, i) => ({ carIdx: c.carIdx, iRating: c.iRating, position: i + 1 })),
+        );
         for (const e of entries) e.iRatingChange = changes.get(e.carIdx) ?? e.iRatingChange;
       }
     }

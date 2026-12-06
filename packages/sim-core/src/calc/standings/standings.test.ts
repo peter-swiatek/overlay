@@ -529,6 +529,52 @@ describe("projected iRating change", () => {
     expect(s.entries.every((e) => e.iRatingChange === null)).toBe(true);
   });
 
+  it("keeps cars that retired or disconnected in the field, ranked by laps completed", () => {
+    // Six cars. Car 5 retires on 20 laps (more than our 15) and car 6 on 5 laps; both leave the
+    // session. The sim still classifies them, so the field stays at six with us 4th.
+    const car = (carIdx: number, laps: number, pct: number): CarSpec => ({
+      carIdx,
+      driverName: `Driver ${carIdx}`,
+      iRating: 2000,
+      lapsCompleted: laps,
+      lapDistPct: pct,
+    });
+    const t = new StandingsTracker();
+    t.next(
+      mkState([
+        car(1, 0, 0.9),
+        car(2, 0, 0.8),
+        car(5, 0, 0.7),
+        car(3, 0, 0.6),
+        car(4, 0, 0.5),
+        car(6, 0, 0.4),
+      ]),
+      mkInputs(),
+    );
+    t.next(
+      mkState([
+        car(1, 20, 0.9),
+        car(2, 20, 0.8),
+        car(5, 20, 0.7),
+        car(3, 15, 0.6),
+        car(4, 10, 0.5),
+        car(6, 5, 0.4),
+      ]),
+      mkInputs(),
+    );
+    const s = t.next(
+      mkState([car(1, 30, 0.9), car(2, 30, 0.8), car(3, 15, 0.6), car(4, 10, 0.5)]),
+      mkInputs(),
+    );
+    const expected = projectIRatingChanges(
+      [1, 2, 5, 3, 4, 6].map((carIdx, i) => ({ carIdx, iRating: 2000, position: i + 1 })),
+    );
+    for (const idx of [1, 2, 3, 4]) expect(s && by(s, idx).iRatingChange).toBe(expected.get(idx));
+    // Without the departed cars, the 3rd of 4 would be projected a bigger loss than 4th of 6.
+    const shrunk = run([car(1, 30, 0.9), car(2, 30, 0.8), car(3, 15, 0.6), car(4, 10, 0.5)]);
+    expect(by(shrunk, 3).iRatingChange).not.toBe(expected.get(3));
+  });
+
   it("rates a team car on its drivers weighted by their share of the laps", () => {
     // A 12-car endurance class. Our car (1) runs 8th: a 3000 driver did the first 30 laps, then a
     // 1600 teammate took over and has done 10. The sim only reports the driver in the car.
