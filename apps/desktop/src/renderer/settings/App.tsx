@@ -3,6 +3,7 @@ import type { AppInfo } from "../../shared/types";
 import { useAppSettings } from "./controls/useAppSettings";
 import { SETTINGS_PAGES } from "./pages";
 import { TopBar } from "./shell/TopBar";
+import { UpdatePanel } from "./shell/UpdatePanel";
 import { Welcome } from "./shell/Welcome";
 import { railGroups, resolvePageId, visiblePages, zoomOf } from "./shell-model";
 
@@ -65,7 +66,7 @@ export function App() {
               </div>
             ))}
           </nav>
-          <p className="rail-version muted">Version {info?.build.displayVersion ?? "..."}</p>
+          <UpdatePanel version={info?.build.displayVersion} />
         </aside>
         <main className="content">
           {page && <h2 className="page-title">{page.label}</h2>}

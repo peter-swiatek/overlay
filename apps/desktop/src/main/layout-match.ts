@@ -5,12 +5,27 @@ import {
   type SimContext,
 } from "../shared/layout-types";
 
-/** What each condition adds to a group's score when it is set and matches: the car counts most. */
-export const MATCH_WEIGHTS = { car: 8, carType: 4, session: 2, game: 1 } as const;
+/**
+ * What each condition adds to a layout's score when it is set and matches: a specific car counts
+ * most, then car class, then car type / track, then the session type, then the game.
+ */
+export const MATCH_WEIGHTS = {
+  car: 16,
+  carClass: 8,
+  carType: 4,
+  track: 4,
+  session: 2,
+  game: 1,
+} as const;
 
-/** Car names compare without case and surrounding spaces. */
+/** Car, class and track names compare without case and surrounding spaces. */
 export function sameCarName(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** Whether a name list set on a layout holds the context's value (case and spaces ignored). */
+function namesHold(list: readonly string[], value: string | null): boolean {
+  return value !== null && list.some((n) => sameCarName(n, value));
 }
 
 /**
@@ -21,9 +36,16 @@ export function sameCarName(a: string, b: string): boolean {
 export function matchScore(match: LayoutMatch, context: SimContext): number | null {
   let score = 0;
   if (match.cars.length > 0) {
-    const car = context.carName;
-    if (car === null || !match.cars.some((c) => sameCarName(c, car))) return null;
+    if (!namesHold(match.cars, context.carName)) return null;
     score += MATCH_WEIGHTS.car;
+  }
+  if (match.classes.length > 0) {
+    if (!namesHold(match.classes, context.carClass)) return null;
+    score += MATCH_WEIGHTS.carClass;
+  }
+  if (match.tracks.length > 0) {
+    if (!namesHold(match.tracks, context.trackName)) return null;
+    score += MATCH_WEIGHTS.track;
   }
   if (match.carTypes.length > 0) {
     if (context.carType === null || !match.carTypes.includes(context.carType)) return null;
@@ -65,8 +87,8 @@ export function pickLayout(
 }
 
 /**
- * Decides when the automatic switch looks again: only when the (game, car, car type, session
- * type) context differs from the one it last acted on, so a group picked by hand stays until the
+ * Decides when the automatic switch looks again: only when the context (game, car, class,
+ * car type, session type, track) differs from the one it last acted on, so a group picked by hand stays until the
  * context next changes. An empty context (no sim connected) is ignored, so leaving the sim and
  * coming back to the same car and session keeps the group too.
  */

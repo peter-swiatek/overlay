@@ -1,14 +1,29 @@
-import { formatDriverName, formatLapTime, LicencePill } from "@overlay/ui";
 import type { Theme, ThemeState, Typography } from "@overlay/theme/types";
 import { ThemeScope } from "./ThemeScope";
 import "./appearance.css";
 
-const SWATCHES = [
-  ["backgroundTint", "--ov-bg"],
-  ["row", "--ov-row"],
-  ["accent", "--ov-accent"],
-  ["ownRow", "--ov-own-row"],
-] as const;
+/**
+ * A tiny generic overlay drawn in the theme, each part labelled with the colour it shows, so a
+ * card says what every colour is for.
+ */
+function ThemeMock() {
+  return (
+    <span className="ap-mock" aria-hidden="true">
+      <span className="ap-mock-panel">
+        <span className="ap-mock-title">Accent</span>
+        <span className="ap-mock-header">Header</span>
+        <span className="ap-mock-row">Background &amp; row</span>
+        <span className="ap-mock-row" data-alt="">
+          Alternate row
+        </span>
+        <span className="ap-mock-row" data-own="">
+          Your row
+        </span>
+        <span className="ap-mock-row ap-mock-muted">Muted text</span>
+      </span>
+    </span>
+  );
+}
 
 function ThemeCard({
   theme,
@@ -16,6 +31,7 @@ function ThemeCard({
   active,
   custom,
   onSelect,
+  onPeek,
 }: {
   theme: Theme;
   /** The global typography, so a card shows the theme as the overlays would. */
@@ -23,6 +39,7 @@ function ThemeCard({
   active: boolean;
   custom: boolean;
   onSelect(id: string): void;
+  onPeek?(id: string | null): void;
 }) {
   return (
     <ThemeScope theme={theme} typography={typography} className="ap-card-scope">
@@ -31,25 +48,17 @@ function ThemeCard({
         className="ap-card"
         aria-pressed={active}
         onClick={() => onSelect(theme.id)}
+        onMouseEnter={() => onPeek?.(theme.id)}
+        onMouseLeave={() => onPeek?.(null)}
+        onFocus={() => onPeek?.(theme.id)}
+        onBlur={() => onPeek?.(null)}
       >
         <span className="ap-card-head">
           <span className="ap-card-name">{theme.name}</span>
           {custom && <span className="ap-tag">Custom</span>}
           {active && <span className="ap-active">Active</span>}
         </span>
-        <span className="ap-swatches">
-          {SWATCHES.map(([key, variable]) => (
-            <span key={key} className="ap-swatch" data-token={key}>
-              <span style={{ background: `var(${variable})` }} />
-            </span>
-          ))}
-        </span>
-        <span className="ap-sample">
-          <span className="ap-sample-pos">3</span>
-          <LicencePill licence="A 3.41" />
-          <span className="ap-sample-name">{formatDriverName("Max Example", "full")}</span>
-          <span className="ap-sample-time">{formatLapTime(102.318)}</span>
-        </span>
+        <ThemeMock />
       </button>
     </ThemeScope>
   );
@@ -59,9 +68,12 @@ function ThemeCard({
 export function ThemeGallery({
   state,
   onSelect,
+  onPeek,
 }: {
   state: ThemeState;
   onSelect(id: string): void;
+  /** The theme under the pointer or focus, or null when it leaves. */
+  onPeek?(id: string | null): void;
 }) {
   return (
     <div className="ap-gallery">
@@ -73,6 +85,7 @@ export function ThemeGallery({
           active={t.id === state.activeId}
           custom={false}
           onSelect={onSelect}
+          onPeek={onPeek}
         />
       ))}
       {state.custom.map((t) => (
@@ -83,6 +96,7 @@ export function ThemeGallery({
           active={t.id === state.activeId}
           custom
           onSelect={onSelect}
+          onPeek={onPeek}
         />
       ))}
     </div>

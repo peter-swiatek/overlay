@@ -2,14 +2,27 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { OVERLAY_MANIFESTS } from "@overlay/overlays/manifests";
 import type { OverlayInstanceSettings } from "@overlay/overlays/contract";
-import type { LayoutView, LayoutsState, SimContext } from "../../../shared/layout-types";
-import { LayoutsView, type LayoutActions } from "./LayoutsView";
+import {
+  EMPTY_SIM_CONTEXT,
+  type LayoutMatch,
+  type LayoutView,
+  type LayoutsState,
+  type SimContext,
+} from "../../../shared/layout-types";
+import { EditBar, LayoutOverlays, LayoutsView, type LayoutActions } from "./LayoutsView";
+import { CopyToLayout } from "./CopyToLayout";
+import { settingsInLayout, settingsTarget } from "./LayoutOverlayEditor";
+import { LayoutSettingsNote } from "./LayoutSettingsNote";
 import {
   addCar,
   contextLabels,
+  contextSummary,
   countOn,
   groupOverlays,
   hasCar,
+  layoutSections,
+  matchForContext,
+  matchSummary,
   overlaysForGame,
   toggleIn,
   type GroupOverlay,
@@ -25,7 +38,19 @@ const actions: LayoutActions = {
   setMatch: noop,
   setAutoSwitch: noop,
   setEnabled: noop,
+  editBegin: noop,
+  editEnd: noop,
+  setOwnSettings: noop,
 };
+const m = (patch: Partial<LayoutMatch> = {}): LayoutMatch => ({
+  game: null,
+  sessions: [],
+  carTypes: [],
+  classes: [],
+  cars: [],
+  tracks: [],
+  ...patch,
+});
 const OVERLAYS: GroupOverlay[] = [
   { id: "relative", title: "Relative", sims: ["iracing", "lmu"] },
   { id: "relative:2", title: "Relative 2", sims: ["iracing", "lmu"] },
@@ -35,13 +60,17 @@ const OVERLAYS: GroupOverlay[] = [
 const group = (patch: Partial<LayoutView> & { id: string }): LayoutView => ({
   name: patch.id,
   isDefault: false,
-  match: { game: null, sessions: [], carTypes: [], cars: [] },
+  match: m(),
   enabled: {},
+  ownSettings: [],
+  own: {},
   ...patch,
 });
 const context = (c: Partial<SimContext> = {}): SimContext => ({
   sim: "iracing",
   carName: "Dallara F3",
+  carClass: "F3",
+  trackName: "Spa",
   carType: "formula",
   sessionType: "race",
   testData: false,
@@ -52,13 +81,18 @@ const state = (patch: Partial<LayoutsState> = {}): LayoutsState => ({
     group({
       id: "layout-1",
       name: "iRacing formula",
-      match: { game: "iracing", sessions: ["race"], carTypes: ["formula"], cars: ["Dallara F3"] },
+      match: m({
+        game: "iracing",
+        sessions: ["race"],
+        carTypes: ["formula"],
+        cars: ["Dallara F3"],
+      }),
       enabled: { relative: true, "compact-hud": true, "car-status": true },
     }),
     group({
       id: "layout-2",
       name: "Le Mans Ultimate",
-      match: { game: "lmu", sessions: [], carTypes: [], cars: [] },
+      match: m({ game: "lmu", classes: ["Hypercar"] }),
       enabled: { "car-status": true },
     }),
     group({ id: "default", name: "Everything else", isDefault: true, enabled: { relative: true } }),
@@ -66,6 +100,8 @@ const state = (patch: Partial<LayoutsState> = {}): LayoutsState => ({
   activeId: "layout-1",
   autoSwitch: true,
   context: context(),
+  editingId: null,
+  shared: {},
   ...patch,
 });
 const render = (s: LayoutsState) =>
@@ -76,7 +112,14 @@ const card = (html: string, name: string): string => {
   return cards.find((c) => c.includes(`value="${name}"`) || c.includes(`>${name}</h3>`)) ?? "";
 };
 
-describe("overlay groups model", () => {
+describe("layouts model", () => {
+  it("sums up when each group is used", () => {
+    const [formula, lmu, fallback] = state().layouts;
+    expect(matchSummary(formula!)).toBe("Formula cars · Dallara F3 · Race");
+    expect(matchSummary(lmu!)).toBe("Hypercar class · all sessions");
+    expect(matchSummary(fallback!)).toBe("When no other layout matches");
+  });
+
   it("lists every instance with its title in manifest order, developer overlays only with tools on", () => {
     const settings = {
       "data-frames:2": { name: "" },
@@ -114,24 +157,48 @@ describe("overlay groups model", () => {
     expect(contextLabels(context())).toEqual({
       game: "iRacing",
       car: "Dallara F3",
+      carClass: "F3",
       carType: "Formula",
       session: "Race",
+      track: "Spa",
     });
-    const none = { sim: null, carName: null, carType: null, sessionType: null, testData: false };
-    expect(contextLabels(none)).toEqual({
+    expect(contextLabels(EMPTY_SIM_CONTEXT)).toMatchObject({
       game: "Not connected",
       car: "Unknown",
-      carType: "Unknown",
       session: "Unknown",
+      track: "Unknown",
     });
-    expect(contextLabels({ ...none, testData: true, sessionType: "other" })).toMatchObject({
-      game: "Test data",
-      session: "Testing",
-    });
+    expect(
+      contextLabels({ ...EMPTY_SIM_CONTEXT, testData: true, sessionType: "other" }),
+    ).toMatchObject({ game: "Test data", session: "Testing" });
     expect(contextLabels(context({ testData: true })).game).toBe("Test data (iRacing)");
     expect(contextLabels(context({ sim: "lmu", carType: null })).carType).toBe(
       "Not used in Le Mans Ultimate",
     );
+  });
+
+  it("lists layouts by game, any-game layouts and the fallback last", () => {
+    const layouts = [...state().layouts, group({ id: "layout-9", name: "Any", match: m() })];
+    expect(layoutSections(layouts).map((x) => [x.title, x.layouts.map((l) => l.id)])).toEqual([
+      ["iRacing", ["layout-1"]],
+      ["Le Mans Ultimate", ["layout-2"]],
+      ["Any game", ["layout-9", "default"]],
+    ]);
+  });
+
+  it("makes a layout for the current session from the game, car type (or class) and session", () => {
+    expect(matchForContext(context())).toEqual({
+      game: "iracing",
+      carTypes: ["formula"],
+      sessions: ["race"],
+    });
+    expect(matchForContext(context({ sim: "lmu", carType: null, carClass: "LMGT3" }))).toEqual({
+      game: "lmu",
+      classes: ["LMGT3"],
+      sessions: ["race"],
+    });
+    expect(matchForContext(EMPTY_SIM_CONTEXT)).toBeNull();
+    expect(contextSummary(context())).toBe("iRacing · Formula cars · Race");
   });
 
   it("toggles in canonical order and adds cars once", () => {
@@ -147,70 +214,152 @@ describe("overlay groups model", () => {
 });
 
 describe("LayoutsView", () => {
-  it("explains groups in one line and shows the current session with its car type", () => {
+  it("shows the current session with car type and track, the layout in use and the switch", () => {
     const html = render(state());
-    expect(html).toContain("Groups switch automatically by game, session and car type.");
-    expect(html).toContain("Current session");
-    expect(html).toContain("Formula");
-    expect(html).toMatch(/aria-label="Switch groups automatically" checked=""/);
+    expect(html).toContain("Make as many layouts as you like.");
+    expect(html).not.toContain(">Series<");
+    for (const text of [">Car type<", ">Formula<", ">Track<", ">Spa<", ">Class<"]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toMatch(/Using <em>iRacing formula<\/em>/);
+    expect(html).toMatch(/aria-label="Switch layouts automatically" checked=""/);
     expect(render(state({ autoSwitch: false }))).not.toMatch(
-      /aria-label="Switch groups automatically" checked=""/,
+      /aria-label="Switch layouts automatically" checked=""/,
     );
   });
 
-  it("shows each group as a card with everything visible, the fallback last", () => {
+  it("lists layouts under their game and shows only the picked one, the active one by default", () => {
     const html = render(state());
+    expect(html).toMatch(/aria-label="iRacing layouts"/);
+    expect(html).toMatch(/aria-label="Le Mans Ultimate layouts"/);
+    expect(html).toMatch(/aria-label="Any game layouts"/);
     expect(html.indexOf("Everything else")).toBeGreaterThan(html.indexOf("Le Mans Ultimate"));
-    expect(html.match(/class="grp-active"/g)).toHaveLength(1);
-    expect(html.match(/>Not active</g)).toHaveLength(2);
-    expect(html.match(/>Active when</g)).toHaveLength(2);
-    expect(html.match(/>Overlays in this group/g)).toHaveLength(3);
-    expect(html).toContain("New group");
-    // Names are edited in place; the fallback's name is fixed and it cannot be deleted.
-    expect(html.match(/aria-label="Group name"/g)).toHaveLength(2);
-    expect(html.match(/>Delete</g)).toHaveLength(2);
-    expect(card(html, "Everything else")).toContain("Used when no other group matches.");
+    expect(html.match(/>Use this layout when</g)).toHaveLength(2);
+    expect(html.match(/>Overlays &amp; settings</g)).toHaveLength(3);
+    expect(html).toContain("+ New layout");
+    expect(html.match(/aria-label="Layout name"/g)).toHaveLength(2);
+    expect(html.match(/aria-label="Delete /g)).toHaveLength(2);
+    expect(html.match(/<li class="ctl-section grp-card"[^>]*hidden=""/g)).toHaveLength(2);
+    expect(card(html, "iRacing formula")).toContain("On screen now");
+    expect(card(html, "Everything else")).toContain("Used when no other layout matches.");
   });
 
-  it("marks the game, sessions and car types of a group", () => {
+  it("shows the conditions of an iRacing layout", () => {
     const html = card(render(state()), "iRacing formula");
     expect(html).toMatch(/aria-pressed="true"[^>]*>iRacing</);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>Any</);
     expect(html).toMatch(/aria-pressed="true"[^>]*>Race</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>Testing</);
     expect(html).toMatch(/aria-pressed="true"[^>]*>Formula</);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>Sports car</);
-    expect(html).toContain("Specific cars (1)");
     expect(html).toContain('aria-label="Remove Dallara F3"');
-    // The current car is already listed.
-    expect(html).toMatch(/disabled="">Add current car</);
+    // The current car is listed already; class and track can be added.
+    expect(html).not.toContain("+ Add current car");
+    expect(html).toContain("+ Add current class");
+    expect(html).toContain("+ Add current track");
   });
 
-  it("hides car types for a Le Mans Ultimate group", () => {
+  it("has no car types for a Le Mans Ultimate layout, nor current values from iRacing", () => {
     const html = card(render(state()), "Le Mans Ultimate");
-    expect(html).toContain(">Sessions<");
+    expect(html).toContain(">Session type<");
     expect(html).not.toContain(">Car type<");
-    expect(html).not.toMatch(/disabled="">Add current car</);
+    expect(html).toContain('aria-label="Remove Hypercar"');
+    expect(html).not.toContain("+ Add current");
   });
 
-  it("lists only the overlays the group's game offers, with this group's on/off", () => {
-    const html = render(state());
-    const formula = card(html, "iRacing formula");
-    expect(formula).toContain("Compact HUD");
-    expect(formula).not.toContain("Car Status");
-    expect(formula).toContain("2 of 3 on");
-    const lmu = card(html, "Le Mans Ultimate");
-    expect(lmu).toContain("Car Status");
-    expect(lmu).not.toContain("Compact HUD");
-    expect(lmu).toContain("1 of 3 on");
-    const fallback = card(html, "Everything else");
-    expect(fallback).toContain("Relative 2");
-    expect(fallback).toContain("1 of 4 on");
+  it("lists only the overlays the layout's game offers, on ones first, beside the editor", () => {
+    const [formula, lmu, fallback] = state().layouts;
+    const list = (layout: LayoutView, editor = false) =>
+      renderToStaticMarkup(
+        <LayoutOverlays
+          layout={layout}
+          overlays={OVERLAYS}
+          actions={actions}
+          renderEditor={editor ? (l, id) => <p>{`editor ${l.id} ${id}`}</p> : undefined}
+        />,
+      );
+    const f = list(formula!, true);
+    expect(f).toContain("On in this layout · 2");
+    expect(f).toContain("Compact HUD");
+    expect(f).not.toContain("Car Status");
+    expect(f.indexOf("Relative 2")).toBeGreaterThan(f.indexOf("Compact HUD"));
+    // The first overlay that is on is picked.
+    expect(f).toContain("editor layout-1 relative");
+    const l = list(lmu!);
+    expect(l).toContain("Car Status");
+    expect(l).not.toContain("Compact HUD");
+    expect(l).toContain("On in this layout · 1");
+    expect(l).toContain("Pick an overlay to change its settings.");
+    expect(list(fallback!)).toContain("Relative 2");
   });
 
-  it("disables Activate for the active group only", () => {
+  it("offers Use now and Edit positions on every layout", () => {
     const html = render(state());
-    expect(html.match(/disabled="">Activate</g)).toHaveLength(1);
-    expect(html.match(/>Activate</g)).toHaveLength(3);
+    expect(html.match(/disabled="">Use now</g)).toHaveLength(1);
+    expect(html.match(/>Use now</g)).toHaveLength(3);
+    expect(html.match(/>✥ Edit positions</g)).toHaveLength(3);
+  });
+
+  it("shows the edit bar and marks the layout while its positions are edited", () => {
+    const s = state({ activeId: "layout-2", editingId: "layout-2" });
+    const html = render(s);
+    expect(html).toContain("Editing positions of “Le Mans Ultimate”");
+    expect(html).toContain("Automatic switching is paused.");
+    expect(html).toMatch(/>Editing</);
+    expect(card(html, "Le Mans Ultimate")).toContain("only this layout changes");
+    expect(renderToStaticMarkup(<EditBar state={state()} actions={actions} />)).toBe("");
+  });
+});
+
+describe("own settings per layout", () => {
+  it("tags the overlays with their own settings in the layout", () => {
+    const layout = { ...state().layouts[0]!, ownSettings: ["relative"] };
+    const html = renderToStaticMarkup(
+      <LayoutOverlays layout={layout} overlays={OVERLAYS} actions={actions} />,
+    );
+    expect(html.match(/class="lay-own-tag"/g)).toHaveLength(1);
+    expect(html).toMatch(/>Relative<\/button><em class="lay-own-tag"/);
+  });
+
+  it("tells the Overlays page whose settings it edits", () => {
+    const s = state();
+    const note = (id: string) =>
+      renderToStaticMarkup(<LayoutSettingsNote state={s} instanceId={id} onSetOwn={noop} />);
+    expect(note("relative")).toContain("Shared by all layouts");
+    expect(note("relative")).toContain("Use own settings in iRacing formula");
+    s.layouts[1]!.ownSettings = ["relative"];
+    expect(note("relative")).toContain("all layouts except ");
+    expect(note("relative")).toContain("<b>Le Mans Ultimate</b>");
+    s.layouts[0]!.ownSettings = ["relative"];
+    expect(note("relative")).toContain("for the layout <b>iRacing formula</b> only");
+    expect(note("relative")).toContain("Use the shared settings");
+  });
+});
+
+describe("settings in a layout", () => {
+  const live = { enabled: true, common: { opacityPct: 100 }, options: { a: 1 } } as never;
+  const copy = { common: { opacityPct: 40 }, options: { a: 2 } } as never;
+
+  it("edits a layout's own copy, else the shared settings", () => {
+    const s = state();
+    const formula = { ...s.layouts[0]!, own: { relative: copy } };
+    expect(settingsTarget(formula, "relative")).toBe("layout-1");
+    expect(settingsTarget(formula, "spotter")).toBe("shared");
+    expect(settingsInLayout(s, formula, "relative", live)).toMatchObject({
+      enabled: true,
+      common: { opacityPct: 40 },
+    });
+    // The shared copy kept aside while the active layout has its own.
+    const withShared = { ...s, shared: { spotter: copy } };
+    expect(settingsInLayout(withShared, formula, "spotter", live)).toMatchObject({
+      common: { opacityPct: 40 },
+    });
+    expect(settingsInLayout(s, formula, "spotter", live)).toBe(live);
+  });
+
+  it("Copy to layout starts closed with one button", () => {
+    const html = renderToStaticMarkup(
+      <CopyToLayout state={state()} instanceId="relative" title="Relative" onCopy={noop} />,
+    );
+    expect(html).toContain("Copy to layout");
+    expect(html).not.toContain("Copy these");
   });
 });

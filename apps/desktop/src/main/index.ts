@@ -27,6 +27,7 @@ import type { IpcContext } from "./ipc/context";
 import { registerDeveloperIpc } from "./ipc/developer";
 import { registerDisplayIpc } from "./ipc/display";
 import { registerLayoutIpc } from "./ipc/layouts";
+import { registerUpdateIpc, updateViewOf } from "./ipc/updates";
 import { overlaySizes, registerOverlayIpc } from "./ipc/overlays";
 import { registerTelemetryIpc, sourceViewOf } from "./ipc/telemetry";
 import { registerThemeIpc } from "./ipc/theme";
@@ -92,6 +93,7 @@ let appSettings: AppSettingsStore | undefined;
 /** True once the app is quitting, so closing the main window really closes it. */
 let quitting = false;
 let overlays: OverlayManager | undefined;
+let layoutSwitcher: LayoutSwitcher | undefined;
 let tray: AppTray | undefined;
 let capture: CaptureManager | undefined;
 let telemetry: TelemetryManager | undefined;
@@ -388,6 +390,7 @@ if (!app.requestSingleInstanceLock()) {
       onStateChange: () => {
         notifyAppState();
         webPages?.setEditMode(overlays?.isEditMode ?? false);
+        layoutSwitcher?.onEditModeChanged(overlays?.isEditMode ?? false);
         syncTwitchChat();
       },
       onLayoutSaved: () => {
@@ -417,9 +420,11 @@ if (!app.requestSingleInstanceLock()) {
       store: layouts,
       overlays: manager,
       settings: instanceSettings,
+      manifests: OVERLAY_MANIFESTS,
       onStateChange: (state) => sendToMain(IPC.layoutsChanged, state),
     });
     switcher.start();
+    layoutSwitcher = switcher;
     registerLayoutIpc(ctx, switcher);
     let contextTimer: NodeJS.Timeout | undefined;
 
@@ -544,8 +549,12 @@ if (!app.requestSingleInstanceLock()) {
         const timer = setInterval(fn, ms);
         return () => clearInterval(timer);
       },
-      onChange: () => tray?.refresh(),
+      onChange: () => {
+        tray?.refresh();
+        if (updater) sendToMain(IPC.updatesChanged, updateViewOf(updater));
+      },
     });
+    registerUpdateIpc(ctx, updater);
 
     tray = new AppTray(
       manager,
