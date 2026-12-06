@@ -1,7 +1,6 @@
 import type { OverlayInstanceSettings, OverlayManifest } from "@overlay/overlays/contract";
 import type { OverlaySize } from "../../../shared/types";
 import type { DisplayPrefs } from "@overlay/ui/types";
-import { Toggle } from "../controls";
 import { OverlayPreview, type PreviewMeasure } from "../preview/OverlayPreview";
 import { useState } from "react";
 import "./overlays.css";
@@ -45,16 +44,29 @@ export function defaultSelection(
   return (active[0] ?? available[0])?.id ?? null;
 }
 
+/** True when the overlay's name or description contains every word of the search. */
+export function matchesQuery(e: OverlayEntry, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = `${e.title} ${e.manifest.title} ${e.manifest.description}`.toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
 export function OverlaysForm(props: OverlaysFormProps) {
   const { manifests, all, developerEnabled, sim, prefs } = props;
   const [measure, setMeasure] = useState<{ id: string; m: PreviewMeasure } | null>(null);
+  const [query, setQuery] = useState("");
   const { active, available } = listOverlays(manifests, all, developerEnabled);
+  const matches = (e: OverlayEntry): boolean => matchesQuery(e, query);
   const selected =
     [...active, ...available].find((m) => m.id === props.selectedId) ?? active[0] ?? available[0];
   const group = (title: string, list: OverlayEntry[]) => (
     <section className="ov-group" aria-label={title}>
-      <h2>{title}</h2>
-      {list.length === 0 && <p className="muted">None</p>}
+      <h2>
+        {title}
+        <span className="ov-group-count">{list.length}</span>
+      </h2>
+      {list.length === 0 && <p className="muted">{query ? "No matches" : "None"}</p>}
       <ul className="ov-list">
         {list.map((e) => {
           const m = e.manifest;
@@ -78,16 +90,34 @@ export function OverlaysForm(props: OverlaysFormProps) {
                   {e.title}
                   {state.badge && <em className="ctl-badge">{state.badge}</em>}
                 </span>
-                <small className="muted">
+                <small className="muted ov-item-desc">
                   {e.added ? `Another ${m.title} window` : m.description}
                 </small>
               </button>
-              <Toggle
-                label={`Enable ${e.title}`}
-                checked={enabled}
-                disabled={state.disabled && !enabled}
-                onChange={(next) => props.onToggle(e.id, next)}
-              />
+              {enabled ? (
+                <button
+                  type="button"
+                  className="ov-item-act"
+                  data-kind="remove"
+                  aria-label={`Remove ${e.title}`}
+                  title={`Remove ${e.title} from the screen`}
+                  onClick={() => props.onToggle(e.id, false)}
+                >
+                  <TrashIcon />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ov-item-act"
+                  data-kind="add"
+                  aria-label={`Add ${e.title}`}
+                  title={state.disabled ? state.badge : `Add ${e.title} to the screen`}
+                  disabled={state.disabled}
+                  onClick={() => props.onToggle(e.id, true)}
+                >
+                  <PlusIcon />
+                </button>
+              )}
             </li>
           );
         })}
@@ -98,29 +128,17 @@ export function OverlaysForm(props: OverlaysFormProps) {
     <div className="ov-container">
       <div className="ov-page">
         <div className="ov-left">
-          {group("Active overlays", active)}
-          {group("Available overlays", available)}
+          <input
+            type="search"
+            className="ov-search"
+            aria-label="Find an overlay"
+            placeholder="Find an overlay"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {group("Active overlays", active.filter(matches))}
+          {group("Available overlays", available.filter(matches))}
         </div>
-        <aside className="ov-preview" aria-label="Preview">
-          {selected && (
-            <OverlayPreview
-              key={selected.id}
-              manifest={selected.manifest}
-              settings={settingsOf(selected.manifest, all, selected.id)}
-              size={props.sizes[selected.id] ?? null}
-              onMeasure={(next) =>
-                setMeasure((prev) =>
-                  prev &&
-                  prev.id === selected.id &&
-                  prev.m.tableWidthPx === next.tableWidthPx &&
-                  prev.m.chPx === next.chPx
-                    ? prev
-                    : { id: selected.id, m: next },
-                )
-              }
-            />
-          )}
-        </aside>
         <div className="ov-right">
           {selected ? (
             <OverlayPanel
@@ -131,11 +149,34 @@ export function OverlaysForm(props: OverlaysFormProps) {
               onAddInstance={() => props.onAddInstance(selected.id)}
               onRemoveInstance={() => props.onRemoveInstance(selected.id)}
               settings={settingsOf(selected.manifest, all, selected.id)}
+              enabled={settingsOf(selected.manifest, all, selected.id).enabled}
+              enableDisabled={simState(selected.manifest.sims, sim).disabled}
+              onToggle={(next) => props.onToggle(selected.id, next)}
               sim={sim}
               prefs={prefs}
               measure={measure?.id === selected.id ? measure.m : null}
               send={(patch, key) => props.send(selected.id, patch, key)}
               onReset={() => props.onReset(selected.id)}
+              preview={
+                <aside className="ov-preview" aria-label="Preview">
+                  <OverlayPreview
+                    key={selected.id}
+                    manifest={selected.manifest}
+                    settings={settingsOf(selected.manifest, all, selected.id)}
+                    size={props.sizes[selected.id] ?? null}
+                    onMeasure={(next) =>
+                      setMeasure((prev) =>
+                        prev &&
+                        prev.id === selected.id &&
+                        prev.m.tableWidthPx === next.tableWidthPx &&
+                        prev.m.chPx === next.chPx
+                          ? prev
+                          : { id: selected.id, m: next },
+                      )
+                    }
+                  />
+                </aside>
+              }
             />
           ) : (
             <p className="muted">No overlays.</p>
@@ -143,5 +184,34 @@ export function OverlaysForm(props: OverlaysFormProps) {
         </div>
       </div>
     </div>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path
+        d="M6 2h4M2.5 4h11M4 4l.7 9.2a1 1 0 0 0 1 .8h4.6a1 1 0 0 0 1-.8L12 4M6.5 6.5v5M9.5 6.5v5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path
+        d="M8 3v10M3 8h10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }

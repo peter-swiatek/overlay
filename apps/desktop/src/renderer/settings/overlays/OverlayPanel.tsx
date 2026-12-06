@@ -59,6 +59,12 @@ export interface OverlayPanelProps {
   onRemoveInstance?(): void;
   /** Latest preview measurement, for the column width floors. Null before the first one. */
   measure?: PreviewMeasure | null;
+  /** The live preview, shown under the header and kept in view while the settings scroll. */
+  preview?: ReactNode;
+  /** The overlay's on/off state; absent: no switch in the header. */
+  enabled?: boolean;
+  enableDisabled?: boolean;
+  onToggle?(next: boolean): void;
 }
 
 function widthModeOf(value: SettingValue | undefined): WidthMode | undefined {
@@ -102,7 +108,12 @@ export function OverlayPanel({
   canAddInstance = true,
   onAddInstance,
   onRemoveInstance,
+  preview,
+  enabled,
+  enableDisabled,
+  onToggle,
 }: OverlayPanelProps) {
+  const [tab, setTab] = useState<string>("general");
   const [confirming, setConfirming] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   // Typed text as is: the stored name is trimmed, which would eat a space while typing.
@@ -116,206 +127,303 @@ export function OverlayPanel({
   const added = isAddedInstance(instanceId);
   return (
     <div className="ov-panel">
-      <h3 className="ov-panel-title">{title}</h3>
-      {onAddInstance && (manifest.instances || added) && (
-        <Collapsible title="Instances">
-          <Row
-            label="Name"
-            help={`Shown in this list and in the overlay's title bar. Empty uses "${defaultTitle}".`}
-          >
-            <input
-              type="text"
-              className="ov-name-input"
-              aria-label="Instance name"
-              maxLength={MAX_INSTANCE_NAME}
-              placeholder={defaultTitle}
-              value={nameDraft}
-              onChange={(e) => {
-                setNameDraft(e.target.value);
-                send({ name: e.target.value }, "name");
-              }}
+      <header className="ov-panel-head">
+        <div className="ov-panel-name">
+          <h3 className="ov-panel-title">{title}</h3>
+          <small className="muted">{manifest.description}</small>
+        </div>
+        {onToggle && enabled !== undefined && (
+          <span className="ov-panel-state" data-on={enabled || undefined}>
+            {enabled ? "On screen" : "Not on screen"}
+          </span>
+        )}
+        {onToggle &&
+          enabled !== undefined &&
+          (enabled ? (
+            <Button onClick={() => onToggle(false)}>Remove from screen</Button>
+          ) : (
+            <Button variant="primary" disabled={enableDisabled} onClick={() => onToggle(true)}>
+              Add to screen
+            </Button>
+          ))}
+      </header>
+      <div className="ov-panel-sticky">
+        {preview && <div className="ov-panel-preview">{preview}</div>}
+        <PanelTabs
+          tabs={[
+            { id: "general", title: "General" },
+            ...(manifest.fields.length > 0
+              ? [{ id: "fields", title: manifest.table ? "Columns" : "Fields" }]
+              : []),
+            ...(multiFields(manifest).length > 0
+              ? [{ id: "header", title: headerSectionTitle(manifest) }]
+              : []),
+            ...panelSections(manifest).map((sec) => ({ id: `s:${sec.title}`, title: sec.title })),
+          ]}
+          current={tab}
+          onSelect={setTab}
+        />
+      </div>
+      <div className="ov-tab" hidden={tab !== "general"}>
+        {onAddInstance && (manifest.instances || added) && (
+          <Collapsible title="Instances">
+            <Row
+              label="Name"
+              help={`Shown in this list and in the overlay's title bar. Empty uses "${defaultTitle}".`}
+            >
+              <input
+                type="text"
+                className="ov-name-input"
+                aria-label="Instance name"
+                maxLength={MAX_INSTANCE_NAME}
+                placeholder={defaultTitle}
+                value={nameDraft}
+                onChange={(e) => {
+                  setNameDraft(e.target.value);
+                  send({ name: e.target.value }, "name");
+                }}
+              />
+            </Row>
+            {manifest.instances && (
+              <Row
+                label="Another window"
+                help={`Adds another ${manifest.title} with a copy of these settings. Each one has its own settings, position and size.`}
+              >
+                <Button disabled={!canAddInstance} onClick={onAddInstance}>
+                  Add instance
+                </Button>
+              </Row>
+            )}
+            {added && onRemoveInstance && (
+              <div className="ov-reset">
+                {confirmingRemove ? (
+                  <>
+                    <span>{`Remove ${title}? Its settings, position and size are deleted.`}</span>
+                    <Button
+                      variant="danger"
+                      onClick={() => {
+                        setConfirmingRemove(false);
+                        onRemoveInstance();
+                      }}
+                    >
+                      Remove
+                    </Button>
+                    <Button onClick={() => setConfirmingRemove(false)}>Cancel</Button>
+                  </>
+                ) : (
+                  <Button variant="danger" onClick={() => setConfirmingRemove(true)}>
+                    Remove instance
+                  </Button>
+                )}
+              </div>
+            )}
+          </Collapsible>
+        )}
+        <Collapsible title="Appearance">
+          <Row label="Opacity">
+            <Slider
+              label="Opacity"
+              value={common.opacityPct}
+              min={L.opacityPct.min}
+              max={L.opacityPct.max}
+              step={L.opacityPct.step}
+              unit="%"
+              onChange={(opacityPct) => setCommon({ opacityPct }, "opacityPct")}
             />
           </Row>
-          {manifest.instances && (
-            <Row
-              label="Another window"
-              help={`Adds another ${manifest.title} with a copy of these settings. Each one has its own settings, position and size.`}
-            >
-              <Button disabled={!canAddInstance} onClick={onAddInstance}>
-                Add instance
-              </Button>
+          <Row
+            label="Scale"
+            help="Unlock in the top bar, then drag the bottom-right corner of an overlay to resize it."
+          >
+            <Slider
+              label="Scale"
+              value={common.scalePct}
+              min={L.scalePct.min}
+              max={L.scalePct.max}
+              step={L.scalePct.step}
+              unit="%"
+              onChange={(scalePct) => setCommon({ scalePct }, "scalePct")}
+            />
+          </Row>
+          {manifest.table && (
+            <Row label="Row opacity">
+              <Slider
+                label="Row opacity"
+                value={common.rowOpacityPct}
+                min={L.rowOpacityPct.min}
+                max={L.rowOpacityPct.max}
+                step={L.rowOpacityPct.step}
+                unit="%"
+                onChange={(rowOpacityPct) => setCommon({ rowOpacityPct }, "rowOpacityPct")}
+              />
             </Row>
           )}
-          {added && onRemoveInstance && (
-            <div className="ov-reset">
-              {confirmingRemove ? (
-                <>
-                  <span>{`Remove ${title}? Its settings, position and size are deleted.`}</span>
-                  <Button
-                    variant="danger"
-                    onClick={() => {
-                      setConfirmingRemove(false);
-                      onRemoveInstance();
-                    }}
-                  >
-                    Remove
-                  </Button>
-                  <Button onClick={() => setConfirmingRemove(false)}>Cancel</Button>
-                </>
-              ) : (
-                <Button variant="danger" onClick={() => setConfirmingRemove(true)}>
-                  Remove instance
-                </Button>
-              )}
-            </div>
-          )}
         </Collapsible>
-      )}
-      <Collapsible title="Appearance">
-        <Row label="Opacity">
-          <Slider
-            label="Opacity"
-            value={common.opacityPct}
-            min={L.opacityPct.min}
-            max={L.opacityPct.max}
-            step={L.opacityPct.step}
-            unit="%"
-            onChange={(opacityPct) => setCommon({ opacityPct }, "opacityPct")}
-          />
-        </Row>
-        <Row
-          label="Scale"
-          help="Unlock in the top bar, then drag the bottom-right corner of an overlay to resize it."
-        >
-          <Slider
-            label="Scale"
-            value={common.scalePct}
-            min={L.scalePct.min}
-            max={L.scalePct.max}
-            step={L.scalePct.step}
-            unit="%"
-            onChange={(scalePct) => setCommon({ scalePct }, "scalePct")}
-          />
-        </Row>
-        {manifest.table && (
-          <Row label="Row opacity">
-            <Slider
-              label="Row opacity"
-              value={common.rowOpacityPct}
-              min={L.rowOpacityPct.min}
-              max={L.rowOpacityPct.max}
-              step={L.rowOpacityPct.step}
-              unit="%"
-              onChange={(rowOpacityPct) => setCommon({ rowOpacityPct }, "rowOpacityPct")}
+        <Collapsible title="Visibility">
+          <Row
+            label="Show title bar"
+            help="Show the overlay's name above it while driving. It always shows while overlays are unlocked."
+          >
+            <Toggle
+              label="Show title bar"
+              checked={common.showTitleBar}
+              onChange={(showTitleBar) => setCommon({ showTitleBar })}
             />
           </Row>
-        )}
-      </Collapsible>
-      <Collapsible title="Visibility">
-        <Row
-          label="Show title bar"
-          help="Show the overlay's name above it while driving. It always shows while overlays are unlocked."
-        >
-          <Toggle
-            label="Show title bar"
-            checked={common.showTitleBar}
-            onChange={(showTitleBar) => setCommon({ showTitleBar })}
-          />
-        </Row>
-        <Row label="In garage" help="Hide this overlay while you are in the garage.">
-          <Toggle
-            label="Hide in garage"
-            checked={common.hideInGarage}
-            onChange={(hideInGarage) => setCommon({ hideInGarage })}
-          />
-        </Row>
-        <Row label="On track" help="Hide this overlay while you are driving.">
-          <Toggle
-            label="Hide on track"
-            checked={common.hideOnTrack}
-            onChange={(hideOnTrack) => setCommon({ hideOnTrack })}
-          />
-        </Row>
-        <Row
-          label="Always show"
-          help="Keep visible when no sim is running, even with auto-hide on."
-        >
-          <Toggle
+          <Row label="In garage" help="Hide this overlay while you are in the garage.">
+            <Toggle
+              label="Hide in garage"
+              checked={common.hideInGarage}
+              onChange={(hideInGarage) => setCommon({ hideInGarage })}
+            />
+          </Row>
+          <Row label="On track" help="Hide this overlay while you are driving.">
+            <Toggle
+              label="Hide on track"
+              checked={common.hideOnTrack}
+              onChange={(hideOnTrack) => setCommon({ hideOnTrack })}
+            />
+          </Row>
+          <Row
             label="Always show"
-            checked={common.alwaysShow}
-            onChange={(alwaysShow) => setCommon({ alwaysShow })}
-          />
-        </Row>
-      </Collapsible>
-      {manifest.fields.length > 0 && (
-        <ColumnEditor
-          manifest={manifest}
-          fields={common.fields}
-          sim={sim}
-          onFields={(fields) => setCommon({ fields })}
-          onWidth={(fields) => setCommon({ fields }, "fields-width")}
-          onWidthCustom={(fields) => send(customWidthPatch(fields), "fields-width")}
-          widthMode={widthModeOf(settings.options["column-width"])}
-          widthScalePct={
-            typeof settings.options["width-fine-tune"] === "number"
-              ? settings.options["width-fine-tune"]
-              : undefined
-          }
-          tableWidthPx={measure && measure.tableWidthPx > 0 ? measure.tableWidthPx : undefined}
-          chPx={measure && measure.chPx > 0 ? measure.chPx : undefined}
-          cellPadPx={measure?.cellPadPx}
-          hiddenByWidth={measure?.hiddenColumnIds}
+            help="Keep visible when no sim is running, even with auto-hide on."
+          >
+            <Toggle
+              label="Always show"
+              checked={common.alwaysShow}
+              onChange={(alwaysShow) => setCommon({ alwaysShow })}
+            />
+          </Row>
+        </Collapsible>
+        <ResetRow
+          title={title}
+          confirming={confirming}
+          setConfirming={setConfirming}
+          onReset={onReset}
         />
+      </div>
+      {manifest.fields.length > 0 && (
+        <div className="ov-tab" hidden={tab !== "fields"}>
+          <ColumnEditor
+            manifest={manifest}
+            fields={common.fields}
+            sim={sim}
+            onFields={(fields) => setCommon({ fields })}
+            onWidth={(fields) => setCommon({ fields }, "fields-width")}
+            onWidthCustom={(fields) => send(customWidthPatch(fields), "fields-width")}
+            widthMode={widthModeOf(settings.options["column-width"])}
+            widthScalePct={
+              typeof settings.options["width-fine-tune"] === "number"
+                ? settings.options["width-fine-tune"]
+                : undefined
+            }
+            tableWidthPx={measure && measure.tableWidthPx > 0 ? measure.tableWidthPx : undefined}
+            chPx={measure && measure.chPx > 0 ? measure.chPx : undefined}
+            cellPadPx={measure?.cellPadPx}
+            hiddenByWidth={measure?.hiddenColumnIds}
+          />
+        </div>
       )}
       {multiFields(manifest).length > 0 && (
-        <Collapsible title={headerSectionTitle(manifest)}>
-          {multiFields(manifest).map((field) => (
-            <SettingRow
-              key={field.key}
-              field={field}
-              value={settings.options[field.key] ?? field.default}
-              sim={sim}
-              prefs={prefs}
-              onChange={(value) => send({ options: { [field.key]: value } }, debounceKeyOf(field))}
-            />
-          ))}
-        </Collapsible>
+        <div className="ov-tab" hidden={tab !== "header"}>
+          <Collapsible title={headerSectionTitle(manifest)}>
+            {multiFields(manifest).map((field) => (
+              <SettingRow
+                key={field.key}
+                field={field}
+                value={settings.options[field.key] ?? field.default}
+                sim={sim}
+                prefs={prefs}
+                onChange={(value) =>
+                  send({ options: { [field.key]: value } }, debounceKeyOf(field))
+                }
+              />
+            ))}
+          </Collapsible>
+        </div>
       )}
       {panelSections(manifest).map((section) => (
-        <Collapsible key={section.title} title={section.title}>
-          {section.fields.map((field) => (
-            <SettingRow
-              key={field.key}
-              field={field}
-              value={settings.options[field.key] ?? field.default}
-              sim={sim}
-              prefs={prefs}
-              onChange={(value) => send({ options: { [field.key]: value } }, debounceKeyOf(field))}
-            />
-          ))}
-        </Collapsible>
+        <div key={section.title} className="ov-tab" hidden={tab !== `s:${section.title}`}>
+          <Collapsible title={section.title}>
+            {section.fields.map((field) => (
+              <SettingRow
+                key={field.key}
+                field={field}
+                value={settings.options[field.key] ?? field.default}
+                sim={sim}
+                prefs={prefs}
+                onChange={(value) =>
+                  send({ options: { [field.key]: value } }, debounceKeyOf(field))
+                }
+              />
+            ))}
+          </Collapsible>
+        </div>
       ))}
-      <div className="ov-reset">
-        {confirming ? (
-          <>
-            <span>{`Reset ${title} to its defaults? Position and size are kept.`}</span>
-            <Button
-              variant="danger"
-              onClick={() => {
-                setConfirming(false);
-                onReset();
-              }}
-            >
-              Reset
-            </Button>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
-          </>
-        ) : (
-          <Button variant="danger" onClick={() => setConfirming(true)}>
-            Reset to defaults
+    </div>
+  );
+}
+
+function ResetRow({
+  title,
+  confirming,
+  setConfirming,
+  onReset,
+}: {
+  title: string;
+  confirming: boolean;
+  setConfirming(next: boolean): void;
+  onReset(): void;
+}) {
+  return (
+    <div className="ov-reset">
+      {confirming ? (
+        <>
+          <span>{`Reset ${title} to its defaults? Position and size are kept.`}</span>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setConfirming(false);
+              onReset();
+            }}
+          >
+            Reset
           </Button>
-        )}
-      </div>
+          <Button onClick={() => setConfirming(false)}>Cancel</Button>
+        </>
+      ) : (
+        <Button variant="danger" onClick={() => setConfirming(true)}>
+          Reset to defaults
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** The panel's tab strip; every tab's content stays rendered, the others are hidden. */
+function PanelTabs({
+  tabs,
+  current,
+  onSelect,
+}: {
+  tabs: { id: string; title: string }[];
+  current: string;
+  onSelect(id: string): void;
+}) {
+  if (tabs.length < 2) return null;
+  return (
+    <div className="ov-tabs" role="tablist" aria-label="Overlay settings">
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          aria-selected={t.id === current}
+          onClick={() => onSelect(t.id)}
+        >
+          {t.title}
+        </button>
+      ))}
     </div>
   );
 }

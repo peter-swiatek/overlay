@@ -1,4 +1,5 @@
 import type { BuildChannel } from "../shared/build-info";
+import type { UpdateState } from "../shared/types";
 import type { UpdateSettingsStorage } from "./update-settings";
 
 export const FIRST_CHECK_DELAY_MS = 30_000;
@@ -39,13 +40,7 @@ export const STAGING_ID_HEADERS: Record<string, string> = {
   "x-user-staging-id": "00000000-0000-0000-0000-000000000000",
 };
 
-export type UpdateState =
-  | { kind: "idle" }
-  | { kind: "checking" }
-  | { kind: "up-to-date" }
-  | { kind: "available"; version: string }
-  | { kind: "downloaded"; version: string }
-  | { kind: "error"; message: string };
+export type { UpdateState };
 
 export interface UpdaterDeps {
   /** Called only when updates are enabled, so nothing touches electron-updater otherwise. */

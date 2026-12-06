@@ -73,6 +73,23 @@ export interface AppInfo {
   isPackaged: boolean;
 }
 
+/** Where the app's update check is; shown in the tray and the main window. */
+export type UpdateState =
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | { kind: "up-to-date" }
+  | { kind: "available"; version: string }
+  | { kind: "downloaded"; version: string }
+  | { kind: "error"; message: string };
+
+/** What the main window shows about updates. */
+export interface UpdateView {
+  /** False in local builds, which never update. */
+  enabled: boolean;
+  state: UpdateState;
+  allowPrerelease: boolean;
+}
+
 export interface ProcessMetric {
   type: string;
   count: number;
@@ -178,6 +195,13 @@ export const IPC = {
   layoutsSetAutoSwitch: "layouts:set-auto-switch",
   /** Main window only: takes a group id, an instance id and on/off. */
   layoutsSetEnabled: "layouts:set-enabled",
+  /** Main window only: the update view; check now; restart to install; include test builds. */
+  updatesGet: "updates:get",
+  updatesCheck: "updates:check",
+  updatesRestart: "updates:restart",
+  updatesSetPrerelease: "updates:set-prerelease",
+  /** Main to the main window: carries the new `UpdateView`. */
+  updatesChanged: "updates:changed",
   /** Main to the main window: carries the new `LayoutsState`. */
   layoutsChanged: "layouts:changed",
 } as const;
@@ -290,6 +314,14 @@ export interface OverlayApi {
     /** Turns an overlay instance on or off in one group (at once on screen for the active group). */
     setEnabled(id: string, instanceId: string, on: boolean): Promise<LayoutsState>;
     onChanged(callback: (state: LayoutsState) => void): () => void;
+  };
+  /** Main window only: app updates, the same as the tray's update items. */
+  updates: {
+    get(): Promise<UpdateView>;
+    check(): Promise<UpdateView>;
+    restartToUpdate(): Promise<void>;
+    setAllowPrerelease(on: boolean): Promise<UpdateView>;
+    onChanged(callback: (view: UpdateView) => void): () => void;
   };
   restartApp(): Promise<void>;
   /** Main window only: quits the app. */

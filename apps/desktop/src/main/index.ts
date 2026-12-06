@@ -27,6 +27,7 @@ import type { IpcContext } from "./ipc/context";
 import { registerDeveloperIpc } from "./ipc/developer";
 import { registerDisplayIpc } from "./ipc/display";
 import { registerLayoutIpc } from "./ipc/layouts";
+import { registerUpdateIpc, updateViewOf } from "./ipc/updates";
 import { overlaySizes, registerOverlayIpc } from "./ipc/overlays";
 import { registerTelemetryIpc, sourceViewOf } from "./ipc/telemetry";
 import { registerThemeIpc } from "./ipc/theme";
@@ -544,8 +545,12 @@ if (!app.requestSingleInstanceLock()) {
         const timer = setInterval(fn, ms);
         return () => clearInterval(timer);
       },
-      onChange: () => tray?.refresh(),
+      onChange: () => {
+        tray?.refresh();
+        if (updater) sendToMain(IPC.updatesChanged, updateViewOf(updater));
+      },
     });
+    registerUpdateIpc(ctx, updater);
 
     tray = new AppTray(
       manager,
