@@ -11,6 +11,7 @@ import { tableWidthsFor } from "../shared/table-fit";
 import { leaderboardManifest } from "./manifest";
 import { BUNDLED_LOGOS } from "../shared/make-logos";
 import {
+  classFilterAt,
   leaderboardView,
   pickRows,
   reuseView,
@@ -825,5 +826,51 @@ describe("Leaderboard Make and Nat. columns", () => {
     expect(html).toContain("ov-make-logo");
     expect(html).not.toContain(">Nat.<");
     expect(html).not.toContain("ov-flag");
+  });
+});
+
+describe("Leaderboard class hotkey", () => {
+  // The overlay's own options: two of other classes, three of mine (plus around me).
+  const OWN: LeaderboardViewOptions = { ...OPTS, showAll: false, around: 0, topMyClass: 1 };
+
+  it("cycles own options, all classes, then each class in turn, and wraps", () => {
+    const keys = ["gt", "hy", "p2"];
+    expect(classFilterAt(0, keys)).toBeNull();
+    expect(classFilterAt(1, keys)).toEqual({ kind: "all" });
+    expect(classFilterAt(2, keys)).toEqual({ kind: "class", classKey: "gt" });
+    expect(classFilterAt(4, keys)).toEqual({ kind: "class", classKey: "p2" });
+    expect(classFilterAt(5, keys)).toBeNull();
+    expect(classFilterAt(6, keys)).toEqual({ kind: "all" });
+    expect(classFilterAt(-1, keys)).toEqual({ kind: "class", classKey: "p2" });
+    expect(classFilterAt(3, [])).toEqual({ kind: "all" });
+  });
+
+  it("keeps the overlay's own options at step 0", () => {
+    const frame = threeClasses(1);
+    expect(leaderboardView(frame, { ...OWN, classStep: 0 })).toEqual(leaderboardView(frame, OWN));
+  });
+
+  it("lists every driver of every class at the all-classes step", () => {
+    const view = leaderboardView(threeClasses(1), { ...OWN, classStep: 1 });
+    expect(view.sections.map((s) => s.rows.length)).toEqual([3, 3, 3]);
+    expect(view.afterGap).toEqual([]);
+  });
+
+  it("lists only the chosen class, every driver of it, under its class bar", () => {
+    const frame = threeClasses(1);
+    const gt = leaderboardView(frame, { ...OWN, classStep: 2 });
+    expect(gt.multiClass).toBe(true);
+    expect(gt.sections.map((s) => s.label)).toEqual(["GT3"]);
+    expect(ids(gt.sections[0]?.rows ?? [])).toEqual([3, 5, 8]);
+    const hy = leaderboardView(frame, { ...OWN, classStep: 3 });
+    expect(hy.sections.map((s) => s.key)).toEqual(["class:hy"]);
+    expect(ids(hy.sections[0]?.rows ?? [])).toEqual([0, 2, 6]);
+  });
+
+  it("takes the step from the runtime", () => {
+    const html = render(threeClasses(1), {}, { leaderboardClassStep: 4 });
+    expect(html.match(/ov-section-bar/g)).toHaveLength(1);
+    expect(html).toContain("LMP2");
+    expect(html).not.toContain("Hypercar");
   });
 });

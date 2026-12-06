@@ -26,11 +26,15 @@ import type { TelemetryEvent } from "../shared/telemetry-types";
 import type { IpcContext } from "./ipc/context";
 import { registerDeveloperIpc } from "./ipc/developer";
 import { registerDisplayIpc } from "./ipc/display";
+import { registerHotkeysIpc } from "./ipc/hotkeys";
 import { registerLayoutIpc } from "./ipc/layouts";
 import { registerUpdateIpc, updateViewOf } from "./ipc/updates";
 import { overlaySizes, registerOverlayIpc } from "./ipc/overlays";
 import { registerTelemetryIpc, sourceViewOf } from "./ipc/telemetry";
 import { registerThemeIpc } from "./ipc/theme";
+import { GamepadWindow } from "./gamepad-window";
+import { HotkeysService, runHotkeyAction } from "./hotkeys";
+import { HotkeysStore } from "./hotkeys-store";
 import { LayoutStore } from "./layout-store";
 import { LayoutSwitcher } from "./layout-switcher";
 import { LayoutsStore } from "./layouts-store";
@@ -66,7 +70,8 @@ import { Updater } from "./updater";
 import { buildMainWindowOptions } from "./window-options";
 import { ZOrderKeeper, hwndOf } from "./zorder";
 
-const EDIT_SHORTCUT = "Control+Shift+F10";
+/** The Leaderboard's manifest id: its windows follow the "Cycle Leaderboard class" hotkey. */
+const LEADERBOARD_ID = "leaderboard";
 /** How long a new (sim, car, session type) must hold before the layout switch acts on it. */
 const CONTEXT_SETTLE_MS = 1000;
 
@@ -107,6 +112,19 @@ let lastCaptureError: string | null = null;
 let zorder: ZOrderKeeper | undefined;
 let webPages: WebPageHost | undefined;
 let twitchChat: TwitchChatHub | undefined;
+let hotkeys: HotkeysService | undefined;
+const gamepadWindow = new GamepadWindow();
+/** How far the "Cycle Leaderboard class" hotkey has stepped (runtime only; see classFilterAt). */
+let leaderboardClassStep = 0;
+
+/** Advances the Leaderboard class cycle and tells every Leaderboard window. */
+function cycleLeaderboardClass(): void {
+  leaderboardClassStep += 1;
+  for (const { id, win } of overlays?.openWindows() ?? []) {
+    if (parseInstanceId(id)?.overlayId !== LEADERBOARD_ID || win.isDestroyed()) continue;
+    win.webContents.send(IPC.leaderboardClassChanged, leaderboardClassStep);
+  }
+}
 
 /** The open Twitch Chat overlay windows and the channel each one's stored settings name. */
 function twitchChatWatchers(): ChatWatcher[] {
@@ -190,7 +208,10 @@ function showMainWindow(): void {
   win.on("closed", () => {
     clearTimeout(saveTimer);
     mainWindow = undefined;
+    hotkeys?.setPageState(false, null);
   });
+  // A reload drops the Hotkeys page: never leave hotkeys paused for a capture that is gone.
+  win.webContents.on("did-start-loading", () => hotkeys?.setPageState(false, null));
   void loadPage(win, "settings");
 }
 
@@ -224,6 +245,10 @@ function registerIpc(): void {
   ipcMain.on(IPC.telemetrySubscribe, (event, rateHz: unknown) => {
     // Silently ignores senders that are not overlay windows.
     telemetry?.handleSubscribe(event.sender, rateHz);
+  });
+  ipcMain.handle(IPC.leaderboardClassGet, (event) => {
+    if (!fromOverlay(event.sender)) deny(IPC.leaderboardClassGet);
+    return leaderboardClassStep;
   });
   ipcMain.handle(IPC.getEditMode, (event) => {
     if (!fromOverlay(event.sender)) deny(IPC.getEditMode);
@@ -568,9 +593,35 @@ if (!app.requestSingleInstanceLock()) {
     );
     updater.start();
 
-    if (!globalShortcut.register(EDIT_SHORTCUT, () => manager.toggleEditMode())) {
-      console.warn(`Could not register ${EDIT_SHORTCUT}`);
-    }
+    // Keyboard shortcuts and wheel / button-box buttons, shared by every layout.
+    const hotkeysStore = new HotkeysStore(join(userData, "hotkeys.json"));
+    const hotkeyService = new HotkeysService({
+      store: hotkeysStore,
+      registrar: globalShortcut,
+      run: (actionId) =>
+        runHotkeyAction(actionId, {
+          overlays: manager,
+          switcher: () => layoutSwitcher,
+          cycleLeaderboardClass,
+          toggleSoundsMuted: () =>
+            appSettingsStore.update({
+              general: { soundsMuted: !appSettingsStore.load().general.soundsMuted },
+            }),
+          showMainWindow,
+        }),
+      onChange: (view) => sendToMain(IPC.hotkeysChanged, view),
+      onButtonCaptured: (button) => sendToMain(IPC.hotkeysButtonCaptured, button),
+      onGamepadDemand: (wanted) => gamepadWindow.setWanted(wanted),
+      log: (message) => console.warn(`[hotkeys] ${message}`),
+    });
+    hotkeys = hotkeyService;
+    registerHotkeysIpc(ctx, {
+      store: hotkeysStore,
+      service: hotkeyService,
+      isGamepadSender: (sender) => gamepadWindow.isSender(sender),
+    });
+    overlaySettings.onRemove((id) => hotkeysStore.removeOverlayToggle(id));
+    hotkeyService.start();
 
     // A start by hand shows the window; a login start (--hidden) stays in the tray.
     if (launchPlan(process.argv, appSettingsStore.load()).showWindow) showMainWindow();
@@ -594,7 +645,9 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on("will-quit", () => {
     updater?.stop();
+    hotkeys?.dispose();
     globalShortcut.unregisterAll();
+    gamepadWindow.close();
     zorder?.dispose();
     twitchChat?.stopAll();
     overlays?.flushSave();

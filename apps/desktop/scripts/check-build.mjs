@@ -13,6 +13,7 @@ const required = [
   "out/preload/index.cjs",
   "out/renderer/settings/index.html",
   "out/renderer/overlay/index.html",
+  "out/renderer/gamepad/index.html",
   "resources/tray.ico",
 ];
 

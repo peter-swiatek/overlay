@@ -28,8 +28,15 @@ function sofText(sof: number): string {
 }
 
 export function LeaderboardOverlay({ settings }: OverlayProps) {
-  const { useTelemetry, prefs, livePositions, combinedLicencePill, makeLogos, rowTones } =
-    useOverlayRuntime();
+  const {
+    useTelemetry,
+    prefs,
+    livePositions,
+    combinedLicencePill,
+    makeLogos,
+    rowTones,
+    leaderboardClassStep,
+  } = useOverlayRuntime();
   const table = readTableOptions(settings);
   const showAll = optionBoolean(settings, "show-all");
   const iRatingChange = optionBoolean(settings, "irating-change");
@@ -51,6 +58,7 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
         topMyClass,
         topOtherClasses,
         livePositions,
+        classStep: leaderboardClassStep ?? 0,
         gapDecimals: table.gapDecimals,
         lapDecimals: table.lapDecimals,
       }),

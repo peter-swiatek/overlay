@@ -15,6 +15,12 @@ import type {
 import type { TableMetrics } from "@overlay/ui/fit";
 import type { AppSettings, AppSettingsPatch } from "./app-settings-types";
 import type { CaptureSettings, CaptureStatus } from "./capture-types";
+import type {
+  ButtonBinding,
+  HotkeyBindingPatch,
+  HotkeyCapture,
+  HotkeysView,
+} from "./hotkeys-types";
 import type { LayoutMatch, LayoutsState } from "./layout-types";
 import type { PerfCheckOutcome, PerfProgress } from "./perf-types";
 import type { TelemetryEvent, TelemetrySourceChoice, TelemetrySourceView } from "./telemetry-types";
@@ -210,6 +216,28 @@ export const IPC = {
   updatesChanged: "updates:changed",
   /** Main to the main window: carries the new `LayoutsState`. */
   layoutsChanged: "layouts:changed",
+  /** Main window only: returns `HotkeysView`. */
+  hotkeysGet: "hotkeys:get",
+  hotkeysSetEnabled: "hotkeys:set-enabled",
+  /** Main window only: (action id, `HotkeyBindingPatch`); returns `HotkeysView`. */
+  hotkeysSetBinding: "hotkeys:set-binding",
+  /** Main window only: adds or removes a "show / hide one overlay" row (takes an instance id). */
+  hotkeysAddOverlay: "hotkeys:add-overlay",
+  hotkeysRemoveOverlay: "hotkeys:remove-overlay",
+  /** Main window to main: (page open, `HotkeyCapture`); hotkeys pause while it captures. */
+  hotkeysPageState: "hotkeys:page-state",
+  /** Main to the main window: carries the new `HotkeysView`. */
+  hotkeysChanged: "hotkeys:changed",
+  /** Main to the main window: the `ButtonBinding` pressed while capturing a button. */
+  hotkeysButtonCaptured: "hotkeys:button-captured",
+  /** Button window to main: (Gamepad.id, button index), once per press. */
+  gamepadButton: "gamepad:button",
+  /** Button window to main: the connected devices' Gamepad.id strings, when they change. */
+  gamepadDevices: "gamepad:devices",
+  /** Overlay windows: the Leaderboard class step the hotkey has reached (see `classFilterAt`). */
+  leaderboardClassGet: "leaderboard:class-get",
+  /** Main to the Leaderboard windows: carries the new class step. */
+  leaderboardClassChanged: "leaderboard:class-changed",
 } as const;
 
 /** The whole surface exposed to renderers through contextBridge. */
@@ -332,6 +360,29 @@ export interface OverlayApi {
     restartToUpdate(): Promise<void>;
     setAllowPrerelease(on: boolean): Promise<UpdateView>;
     onChanged(callback: (view: UpdateView) => void): () => void;
+  };
+  /** Main window only: the Hotkeys page. Each call returns the new view. */
+  hotkeys: {
+    get(): Promise<HotkeysView>;
+    setEnabled(on: boolean): Promise<HotkeysView>;
+    setBinding(actionId: string, patch: HotkeyBindingPatch): Promise<HotkeysView>;
+    addOverlay(instanceId: string): Promise<HotkeysView>;
+    removeOverlay(instanceId: string): Promise<HotkeysView>;
+    /** Tells main the page is open and what it captures; hotkeys pause while it captures. */
+    setPageState(open: boolean, capture: HotkeyCapture): void;
+    onChanged(callback: (view: HotkeysView) => void): () => void;
+    /** While capturing a button: the next press on any device. */
+    onButtonCaptured(callback: (button: ButtonBinding) => void): () => void;
+  };
+  /** The button window only: reports presses and the connected devices. */
+  gamepad: {
+    reportButton(deviceId: string, button: number): void;
+    reportDevices(deviceIds: string[]): void;
+  };
+  /** Leaderboard overlay windows: the class step of the "Cycle Leaderboard class" hotkey. */
+  leaderboardClass: {
+    get(): Promise<number>;
+    onChanged(callback: (step: number) => void): () => void;
   };
   restartApp(): Promise<void>;
   /** Main window only: quits the app. */

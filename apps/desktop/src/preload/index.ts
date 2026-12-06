@@ -131,6 +131,24 @@ const api: OverlayApi = {
       ipcRenderer.invoke(IPC.layoutsSetEnabled, id, instanceId, on),
     onChanged: (callback) => subscribe(IPC.layoutsChanged, callback),
   },
+  hotkeys: {
+    get: () => ipcRenderer.invoke(IPC.hotkeysGet),
+    setEnabled: (on) => ipcRenderer.invoke(IPC.hotkeysSetEnabled, on),
+    setBinding: (actionId, patch) => ipcRenderer.invoke(IPC.hotkeysSetBinding, actionId, patch),
+    addOverlay: (instanceId) => ipcRenderer.invoke(IPC.hotkeysAddOverlay, instanceId),
+    removeOverlay: (instanceId) => ipcRenderer.invoke(IPC.hotkeysRemoveOverlay, instanceId),
+    setPageState: (open, capture) => ipcRenderer.send(IPC.hotkeysPageState, open, capture),
+    onChanged: (callback) => subscribe(IPC.hotkeysChanged, callback),
+    onButtonCaptured: (callback) => subscribe(IPC.hotkeysButtonCaptured, callback),
+  },
+  gamepad: {
+    reportButton: (deviceId, button) => ipcRenderer.send(IPC.gamepadButton, deviceId, button),
+    reportDevices: (deviceIds) => ipcRenderer.send(IPC.gamepadDevices, deviceIds),
+  },
+  leaderboardClass: {
+    get: () => ipcRenderer.invoke(IPC.leaderboardClassGet),
+    onChanged: (callback) => subscribe(IPC.leaderboardClassChanged, callback),
+  },
   restartApp: () => ipcRenderer.invoke(IPC.appRestart),
   quit: () => ipcRenderer.invoke(IPC.appQuit),
 };
