@@ -619,6 +619,39 @@ describe("projected iRating change", () => {
     expect(soloChange).toBeLessThan((expected as number) - 10);
   });
 
+  it("shows the player their lap-share part of the team's change", () => {
+    // Four cars; ours (1) runs last. The player (member 100) did 30 laps, then teammate 200 did
+    // 10 while the player watches. The player's row shows 30/40 of the team's change.
+    const field = (driver: Partial<CarSpec>): CarSpec[] => [
+      { carIdx: 2, driverName: "Driver 2", iRating: 2000, lapsCompleted: 50, lapDistPct: 0.9 },
+      { carIdx: 3, driverName: "Driver 3", iRating: 2000, lapsCompleted: 50, lapDistPct: 0.8 },
+      { carIdx: 4, driverName: "Driver 4", iRating: 2000, lapsCompleted: 50, lapDistPct: 0.7 },
+      { ...driver, carIdx: 1, lapDistPct: 0.5 },
+    ];
+    const state = (driver: Partial<CarSpec>) => {
+      const st = mkState(field(driver), { teamRacing: true });
+      st.playerCarIdx = 1;
+      st.playerUserId = 100;
+      return st;
+    };
+    const me = (laps: number) =>
+      state({ driverName: "Me", driverId: 100, iRating: 2000, lapsCompleted: laps });
+    const mate = (laps: number) =>
+      state({ driverName: "Mate", driverId: 200, iRating: 2000, lapsCompleted: laps });
+    const t = new StandingsTracker();
+    t.next(me(0), mkInputs());
+    t.next(me(30), mkInputs());
+    t.next(mate(30), mkInputs());
+    const s = t.next(mate(40), mkInputs());
+    const teamChange = projectIRatingChanges(
+      [2, 3, 4, 1].map((carIdx, i) => ({ carIdx, iRating: 2000, position: i + 1 })),
+    ).get(1) as number;
+    expect(teamChange).toBeLessThan(-20);
+    expect(s && by(s, 1).iRatingChange).toBe(Math.round(teamChange * 0.75));
+    // Other cars keep their full projection.
+    expect(s && by(s, 4).iRatingChange).not.toBeNull();
+  });
+
   it("uses the current driver's own rating outside team events", () => {
     const t = new StandingsTracker();
     const two = (r: number): CarSpec[] => [
