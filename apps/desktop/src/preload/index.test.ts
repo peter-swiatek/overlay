@@ -117,4 +117,29 @@ describe("preload API", () => {
     expect(IPC.overlaysSizesChanged).toBe("overlays:sizes-changed");
     expect(IPC.appQuit).toBe("app:quit");
   });
+
+  it("wires the hotkeys, button window and leaderboard class calls", async () => {
+    const api = await loadApi();
+    await api.hotkeys.get();
+    await api.hotkeys.setBinding("mute-sounds", { key: "Control+M" });
+    await api.hotkeys.addOverlay("relative");
+    api.hotkeys.setPageState(true, "key");
+    api.gamepad.reportButton("wheel", 3);
+    api.gamepad.reportDevices(["wheel"]);
+    await api.leaderboardClass.get();
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.hotkeysGet);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.hotkeysSetBinding, "mute-sounds", {
+      key: "Control+M",
+    });
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.hotkeysAddOverlay, "relative");
+    expect(ipc.send).toHaveBeenCalledWith(IPC.hotkeysPageState, true, "key");
+    expect(ipc.send).toHaveBeenCalledWith(IPC.gamepadButton, "wheel", 3);
+    expect(ipc.send).toHaveBeenCalledWith(IPC.gamepadDevices, ["wheel"]);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.leaderboardClassGet);
+    api.hotkeys.onButtonCaptured(() => undefined);
+    api.leaderboardClass.onChanged(() => undefined);
+    const channels = ipc.on.mock.calls.map((call) => (call as unknown[])[0]);
+    expect(channels).toContain(IPC.hotkeysButtonCaptured);
+    expect(channels).toContain(IPC.leaderboardClassChanged);
+  });
 });

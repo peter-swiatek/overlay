@@ -158,6 +158,7 @@ describe("settings controls", () => {
       "layouts",
       "appearance",
       "general",
+      "hotkeys",
       "performance",
       "display",
       "developer",

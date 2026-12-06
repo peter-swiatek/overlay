@@ -29,6 +29,7 @@ const VALIDATORS: Validators = {
     closeAction: oneOf(["tray", "quit"] as const),
     minimiseOnConnect: bool,
     welcomeDismissed: bool,
+    soundsMuted: bool,
   },
   ui: { trayNoticeShown: bool },
   performance: {

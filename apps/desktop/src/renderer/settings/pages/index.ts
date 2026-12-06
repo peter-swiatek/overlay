@@ -3,12 +3,20 @@ import { AppearancePage } from "./AppearancePage";
 import { DeveloperPage } from "./DeveloperPage";
 import { DisplayPage } from "./DisplayPage";
 import { GeneralPage } from "./GeneralPage";
+import { HotkeysPage } from "./HotkeysPage";
 import { LayoutsPage } from "./LayoutsPage";
 import { OverlaysPage } from "./OverlaysPage";
 import { PerformancePage } from "./PerformancePage";
 
 export type SettingsPageId =
-  "overlays" | "layouts" | "appearance" | "general" | "performance" | "display" | "developer";
+  | "overlays"
+  | "layouts"
+  | "appearance"
+  | "general"
+  | "hotkeys"
+  | "performance"
+  | "display"
+  | "developer";
 
 export interface SettingsPage {
   id: SettingsPageId;
@@ -24,6 +32,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "layouts", label: "Layouts", Component: LayoutsPage, group: "main" },
   { id: "appearance", label: "Appearance", Component: AppearancePage, group: "main" },
   { id: "general", label: "General", Component: GeneralPage, group: "settings" },
+  { id: "hotkeys", label: "Hotkeys", Component: HotkeysPage, group: "settings" },
   { id: "performance", label: "Performance", Component: PerformancePage, group: "settings" },
   { id: "display", label: "Display", Component: DisplayPage, group: "settings" },
   {

@@ -8,7 +8,7 @@ export const preloadPath = join(import.meta.dirname, "../preload/index.cjs");
 
 export function loadPage(
   win: BrowserWindow,
-  page: "settings" | "overlay",
+  page: "settings" | "overlay" | "gamepad",
   query: Record<string, string> = {},
 ): Promise<void> {
   const devUrl = process.env["ELECTRON_RENDERER_URL"];

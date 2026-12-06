@@ -19,6 +19,9 @@ import { useReportTableMetrics } from "./tableMetrics";
 import { useAppSettings, useEditMode, useOverlaySettings } from "./useSettings";
 import { useMakeLogos } from "./useMakeLogos";
 import { useTwitchChat } from "./useTwitchChat";
+import { useLeaderboardClassStep } from "./useLeaderboardClassStep";
+
+const LEADERBOARD_ID = "leaderboard";
 
 const HOST_VIEW_HZ = 5;
 
@@ -39,6 +42,7 @@ function runtimeOf(
   editing: boolean,
   makeLogos: Readonly<Record<string, string>>,
   rowTones: RowTones,
+  leaderboardClassStep: number,
 ): OverlayRuntime {
   return {
     makeLogos,
@@ -52,6 +56,7 @@ function runtimeOf(
     useTrackOutline,
     reportPageRect,
     useTwitchChat,
+    leaderboardClassStep,
   };
 }
 
@@ -86,6 +91,7 @@ export function OverlayHost({
   const app = useAppSettings();
   const editing = useEditMode();
   const view = useTelemetry(hostView, HOST_VIEW_HZ);
+  const classStep = useLeaderboardClassStep(module.manifest.id === LEADERBOARD_ID);
 
   const reduced = app?.performance.reduceVisualEffects ?? false;
   useEffect(() => {
@@ -95,8 +101,8 @@ export function OverlayHost({
   }, [reduced]);
 
   const runtime = useMemo(
-    () => (app === null ? null : runtimeOf(app, module, editing, makeLogos, tones)),
-    [app, module, editing, makeLogos, tones],
+    () => (app === null ? null : runtimeOf(app, module, editing, makeLogos, tones, classStep)),
+    [app, module, editing, makeLogos, tones, classStep],
   );
 
   if (settings === null || app === null || runtime === null) return null;

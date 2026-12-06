@@ -94,6 +94,8 @@ export class OverlayManager {
   private visible = true;
   /** In-memory enabled states that win over the stored settings (never saved); null when off. */
   private enabledOverride: Record<string, boolean> | null = null;
+  /** Instances a "show / hide one overlay" hotkey hid (runtime only: never saved, not per layout). */
+  private readonly hiddenByHotkey = new Set<string>();
   private saveTimer: NodeJS.Timeout | undefined;
   /** The newest table font report from any window (all windows share the theme). */
   private lastMetrics: TableMetrics | null = null;
@@ -136,6 +138,7 @@ export class OverlayManager {
 
   /** An added instance was removed: closes its window and forgets its bounds. */
   private onInstanceRemoved(id: string): void {
+    this.hiddenByHotkey.delete(id);
     const entry = this.open.get(id);
     if (entry) {
       this.open.delete(id);
@@ -481,7 +484,7 @@ export class OverlayManager {
     this.applyFit(id);
     void loadPage(win, "overlay", { id });
     win.once("ready-to-show", () => {
-      if (this.visible) {
+      if (this.visible && !this.hiddenByHotkey.has(id)) {
         win.showInactive();
         this.onShouldRaise?.();
       }
@@ -583,8 +586,8 @@ export class OverlayManager {
 
   setVisible(visible: boolean): void {
     this.visible = visible;
-    for (const { win } of this.open.values()) {
-      if (visible) win.showInactive();
+    for (const { id, win } of this.open.values()) {
+      if (visible && !this.hiddenByHotkey.has(id)) win.showInactive();
       else win.hide();
     }
     if (visible) this.onShouldRaise?.();
@@ -593,6 +596,30 @@ export class OverlayManager {
 
   toggleVisible(): void {
     this.setVisible(!this.visible);
+  }
+
+  /**
+   * Hotkeys: hides one open overlay, or shows it again (when overlays are shown at all). An
+   * overlay that is not open has nothing to hide; pressing it then only clears an earlier hide.
+   * Nothing is saved and layouts are untouched.
+   */
+  toggleHiddenByHotkey(id: string): void {
+    const entry = this.open.get(id);
+    if (this.hiddenByHotkey.delete(id)) {
+      if (entry && this.visible && !entry.win.isDestroyed()) {
+        entry.win.showInactive();
+        this.onShouldRaise?.();
+      }
+      return;
+    }
+    if (!entry || entry.win.isDestroyed()) return;
+    this.hiddenByHotkey.add(id);
+    entry.win.hide();
+  }
+
+  /** True while a hotkey keeps this overlay hidden. */
+  isHiddenByHotkey(id: string): boolean {
+    return this.hiddenByHotkey.has(id);
   }
 
   setEditMode(editing: boolean): void {

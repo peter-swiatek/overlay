@@ -56,6 +56,11 @@ export interface OverlayRuntime {
    * overlay only reads what arrives.
    */
   useTwitchChat?: () => ChatState;
+  /**
+   * Overlay windows only: the step of the "Cycle Leaderboard class" hotkey (0 or absent: the
+   * Leaderboard's own options). The Leaderboard resolves it against the session's classes.
+   */
+  leaderboardClassStep?: number;
 }
 
 export const OverlayRuntimeContext = createContext<OverlayRuntime | null>(null);
