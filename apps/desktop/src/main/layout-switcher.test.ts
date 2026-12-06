@@ -14,7 +14,6 @@ const at = (x: number): Layout => ({
 });
 const ctx = (c: Partial<SimContext> = {}): SimContext => ({
   sim: "iracing",
-  seriesKey: null,
   carClass: null,
   trackName: null,
   carName: "Dallara P217",
@@ -180,13 +179,13 @@ describe("LayoutSwitcher", () => {
     const plain = switcher.create() ?? "";
     expect(store.get(plain)?.enabled).toEqual(store.get("default")?.enabled);
     expect(switcher.state().activeId).toBe("default");
-    switcher.setContext(ctx({ seriesKey: "series:447" }));
-    const imsa =
-      switcher.create({ game: "iracing", series: [{ key: "series:447", name: "IMSA" }] }, "IMSA") ??
+    switcher.setContext(ctx());
+    const sports =
+      switcher.create({ game: "iracing", carTypes: ["sports"], sessions: ["race"] }, "Sports") ??
       "";
-    expect(store.get(imsa)?.name).toBe("IMSA");
-    expect(store.get(imsa)?.match.series).toEqual([{ key: "series:447", name: "IMSA" }]);
-    expect(switcher.state().activeId).toBe(imsa);
+    expect(store.get(sports)?.name).toBe("Sports");
+    expect(store.get(sports)?.match.carTypes).toEqual(["sports"]);
+    expect(switcher.state().activeId).toBe(sports);
   });
 
   describe("editing one layout's positions", () => {
@@ -271,5 +270,61 @@ describe("LayoutSwitcher", () => {
     const last = onState.mock.calls.at(-1)?.[0] as ReturnType<LayoutSwitcher["state"]>;
     expect(last.context).toEqual(ctx());
     expect(last.layouts.at(-1)?.isDefault).toBe(true);
+  });
+
+  describe("own settings per layout", () => {
+    const opacity = () => settings.get("relative")?.common.opacityPct;
+
+    it("keeps an overlay's settings per layout and swaps them on switching", () => {
+      const race = makeRaceLayout();
+      settings.update("relative", { common: { opacityPct: 80 } });
+      // The race layout gets its own copy (of 80) while it is not on screen.
+      expect(switcher.setOwnSettings(race, "relative", true)).toBe(true);
+      expect(switcher.state().layouts.find((l) => l.id === race)?.ownSettings).toEqual([
+        "relative",
+      ]);
+      switcher.activate(race);
+      expect(opacity()).toBe(80);
+      settings.update("relative", { common: { opacityPct: 40 } });
+      expect(store.ownOf(race, "relative")?.common.opacityPct).toBe(40);
+      // Back to a layout without its own: the shared 80 returns.
+      switcher.activate("default");
+      expect(opacity()).toBe(80);
+      settings.update("relative", { common: { opacityPct: 90 } });
+      expect(store.ownOf(race, "relative")?.common.opacityPct).toBe(40);
+      switcher.activate(race);
+      expect(opacity()).toBe(40);
+      switcher.activate("default");
+      expect(opacity()).toBe(90);
+    });
+
+    it("own settings in the active layout start as the shared ones; turning them off restores those", () => {
+      settings.update("relative", { common: { opacityPct: 70 } });
+      switcher.setOwnSettings("default", "relative", true);
+      settings.update("relative", { common: { opacityPct: 30 } });
+      expect(store.sharedOf("relative")?.common.opacityPct).toBe(70);
+      // Another layout made own now copies the shared 70, not the active layout's 30.
+      switcher.setOwnSettings("layout-1", "relative", true);
+      expect(store.ownOf("layout-1", "relative")?.common.opacityPct).toBe(70);
+      switcher.setOwnSettings("default", "relative", false);
+      expect(opacity()).toBe(70);
+      expect(store.sharedOf("relative")).toBeUndefined();
+    });
+
+    it("switching between two layouts with their own settings keeps the shared ones aside", () => {
+      settings.update("relative", { common: { opacityPct: 60 } });
+      switcher.setOwnSettings("layout-1", "relative", true);
+      switcher.setOwnSettings("layout-2", "relative", true);
+      switcher.activate("layout-1");
+      settings.update("relative", { common: { opacityPct: 25 } });
+      switcher.activate("layout-2");
+      expect(opacity()).toBe(60);
+      settings.update("relative", { common: { opacityPct: 35 } });
+      switcher.activate("layout-1");
+      expect(opacity()).toBe(25);
+      switcher.activate("default");
+      expect(opacity()).toBe(60);
+      expect(store.ownOf("layout-2", "relative")?.common.opacityPct).toBe(35);
+    });
   });
 });

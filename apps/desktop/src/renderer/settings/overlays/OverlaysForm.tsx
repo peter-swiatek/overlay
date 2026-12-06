@@ -2,7 +2,7 @@ import type { OverlayInstanceSettings, OverlayManifest } from "@overlay/overlays
 import type { OverlaySize } from "../../../shared/types";
 import type { DisplayPrefs } from "@overlay/ui/types";
 import { OverlayPreview, type PreviewMeasure } from "../preview/OverlayPreview";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import "./overlays.css";
 import { OverlayPanel, type SendPatch } from "./OverlayPanel";
 import {
@@ -15,6 +15,8 @@ import {
 } from "./model";
 
 export interface OverlaysFormProps {
+  /** The note on whose settings the panel edits (see LayoutSettingsNote). */
+  layoutNote?: (instanceId: string) => ReactNode;
   manifests: readonly OverlayManifest[];
   /** Settings by instance id. */
   all: Readonly<Record<string, OverlayInstanceSettings>>;
@@ -145,6 +147,7 @@ export function OverlaysForm(props: OverlaysFormProps) {
               key={selected.id}
               manifest={selected.manifest}
               instanceId={selected.id}
+              layoutNote={props.layoutNote?.(selected.id)}
               canAddInstance={canAddInstance(selected.manifest, all)}
               onAddInstance={() => props.onAddInstance(selected.id)}
               onRemoveInstance={() => props.onRemoveInstance(selected.id)}

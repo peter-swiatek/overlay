@@ -22,11 +22,9 @@ describe("simContextOf", () => {
       type: "qualifying",
       trackCategory: "road",
       trackName: "Spa",
-      seriesKey: "series:447",
     };
     expect(simContextOf(state)).toEqual({
       sim: "iracing",
-      seriesKey: "series:447",
       carName: "Mercedes-AMG GT3 2020",
       carClass: "GT3",
       trackName: "Spa",
@@ -56,7 +54,6 @@ describe("simContextOf", () => {
     const state = stateWith({ sim: "lmu", playerCarIdx: 4, focusCarIdx: null }, [{ carName: "" }]);
     expect(simContextOf(state)).toEqual({
       sim: "lmu",
-      seriesKey: null,
       carName: null,
       carClass: null,
       trackName: null,

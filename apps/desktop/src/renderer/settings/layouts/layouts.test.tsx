@@ -10,6 +10,7 @@ import {
   type SimContext,
 } from "../../../shared/layout-types";
 import { EditBar, LayoutsView, type LayoutActions } from "./LayoutsView";
+import { LayoutSettingsNote } from "./LayoutSettingsNote";
 import {
   addCar,
   contextLabels,
@@ -37,10 +38,10 @@ const actions: LayoutActions = {
   setEnabled: noop,
   editBegin: noop,
   editEnd: noop,
+  setOwnSettings: noop,
 };
 const m = (patch: Partial<LayoutMatch> = {}): LayoutMatch => ({
   game: null,
-  series: [],
   sessions: [],
   carTypes: [],
   classes: [],
@@ -59,11 +60,11 @@ const group = (patch: Partial<LayoutView> & { id: string }): LayoutView => ({
   isDefault: false,
   match: m(),
   enabled: {},
+  ownSettings: [],
   ...patch,
 });
 const context = (c: Partial<SimContext> = {}): SimContext => ({
   sim: "iracing",
-  seriesKey: "series:447",
   carName: "Dallara F3",
   carClass: "F3",
   trackName: "Spa",
@@ -79,7 +80,6 @@ const state = (patch: Partial<LayoutsState> = {}): LayoutsState => ({
       name: "iRacing formula",
       match: m({
         game: "iracing",
-        series: [{ key: "series:447", name: "Formula Sprint Series" }],
         sessions: ["race"],
         carTypes: ["formula"],
         cars: ["Dallara F3"],
@@ -111,7 +111,7 @@ const card = (html: string, name: string): string => {
 describe("layouts model", () => {
   it("sums up when each group is used", () => {
     const [formula, lmu, fallback] = state().layouts;
-    expect(matchSummary(formula!)).toBe("Formula Sprint Series · Formula cars · Dallara F3 · Race");
+    expect(matchSummary(formula!)).toBe("Formula cars · Dallara F3 · Race");
     expect(matchSummary(lmu!)).toBe("Hypercar class · all sessions");
     expect(matchSummary(fallback!)).toBe("When no other layout matches");
   });
@@ -150,21 +150,16 @@ describe("layouts model", () => {
   });
 
   it("words the current session, test data included", () => {
-    const layouts = state().layouts;
-    expect(contextLabels(context(), layouts)).toEqual({
+    expect(contextLabels(context())).toEqual({
       game: "iRacing",
-      series: "Formula Sprint Series",
       car: "Dallara F3",
       carClass: "F3",
       carType: "Formula",
       session: "Race",
       track: "Spa",
     });
-    expect(contextLabels(context({ seriesKey: "series:9" })).series).toBe("Series 9");
-    expect(contextLabels(context({ seriesKey: null })).series).toBe("None");
     expect(contextLabels(EMPTY_SIM_CONTEXT)).toMatchObject({
       game: "Not connected",
-      series: null,
       car: "Unknown",
       session: "Unknown",
       track: "Unknown",
@@ -187,21 +182,19 @@ describe("layouts model", () => {
     ]);
   });
 
-  it("makes a layout for the current session from the game, series (or class) and session", () => {
+  it("makes a layout for the current session from the game, car type (or class) and session", () => {
     expect(matchForContext(context())).toEqual({
       game: "iracing",
-      series: [{ key: "series:447", name: "Series 447" }],
+      carTypes: ["formula"],
       sessions: ["race"],
     });
-    expect(matchForContext(context({ sim: "lmu", seriesKey: null, carClass: "LMGT3" }))).toEqual({
+    expect(matchForContext(context({ sim: "lmu", carType: null, carClass: "LMGT3" }))).toEqual({
       game: "lmu",
       classes: ["LMGT3"],
       sessions: ["race"],
     });
     expect(matchForContext(EMPTY_SIM_CONTEXT)).toBeNull();
-    expect(contextSummary(context(), state().layouts)).toBe(
-      "iRacing · Formula Sprint Series · Race",
-    );
+    expect(contextSummary(context())).toBe("iRacing · Formula cars · Race");
   });
 
   it("toggles in canonical order and adds cars once", () => {
@@ -217,10 +210,11 @@ describe("layouts model", () => {
 });
 
 describe("LayoutsView", () => {
-  it("shows the current session with series and track, the layout in use and the switch", () => {
+  it("shows the current session with car type and track, the layout in use and the switch", () => {
     const html = render(state());
     expect(html).toContain("Make as many layouts as you like.");
-    for (const text of [">Series<", "Formula Sprint Series", ">Track<", ">Spa<", ">Class<"]) {
+    expect(html).not.toContain(">Series<");
+    for (const text of [">Car type<", ">Formula<", ">Track<", ">Spa<", ">Class<"]) {
       expect(html).toContain(text);
     }
     expect(html).toMatch(/Using <em>iRacing formula<\/em>/);
@@ -252,19 +246,16 @@ describe("LayoutsView", () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*>Race</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>Testing</);
     expect(html).toMatch(/aria-pressed="true"[^>]*>Formula</);
-    expect(html).toContain('aria-label="Rename Formula Sprint Series"');
     expect(html).toContain('aria-label="Remove Dallara F3"');
-    // The current series and car are listed already; class and track can be added.
-    expect(html).not.toContain("+ Add current series");
+    // The current car is listed already; class and track can be added.
     expect(html).not.toContain("+ Add current car");
     expect(html).toContain("+ Add current class");
     expect(html).toContain("+ Add current track");
   });
 
-  it("has no series or car types for a Le Mans Ultimate layout, nor current values from iRacing", () => {
+  it("has no car types for a Le Mans Ultimate layout, nor current values from iRacing", () => {
     const html = card(render(state()), "Le Mans Ultimate");
     expect(html).toContain(">Session type<");
-    expect(html).not.toContain(">Series<");
     expect(html).not.toContain(">Car type<");
     expect(html).toContain('aria-label="Remove Hypercar"');
     expect(html).not.toContain("+ Add current");
@@ -300,5 +291,31 @@ describe("LayoutsView", () => {
     expect(html).toMatch(/>Editing</);
     expect(card(html, "Le Mans Ultimate")).toContain("only this layout changes");
     expect(renderToStaticMarkup(<EditBar state={state()} actions={actions} />)).toBe("");
+  });
+});
+
+describe("own settings per layout", () => {
+  it("offers Shared / Own settings on the overlays that are on, and marks the own ones", () => {
+    const s = state();
+    s.layouts[0]!.ownSettings = ["relative"];
+    const html = card(render(s), "iRacing formula");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Own settings</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Shared</);
+    // Off overlays without own settings get no switch.
+    expect(html).not.toContain('aria-label="Own settings for Relative 2');
+  });
+
+  it("tells the Overlays page whose settings it edits", () => {
+    const s = state();
+    const note = (id: string) =>
+      renderToStaticMarkup(<LayoutSettingsNote state={s} instanceId={id} onSetOwn={noop} />);
+    expect(note("relative")).toContain("Shared by all layouts");
+    expect(note("relative")).toContain("Use own settings in iRacing formula");
+    s.layouts[1]!.ownSettings = ["relative"];
+    expect(note("relative")).toContain("all layouts except ");
+    expect(note("relative")).toContain("<b>Le Mans Ultimate</b>");
+    s.layouts[0]!.ownSettings = ["relative"];
+    expect(note("relative")).toContain("for the layout <b>iRacing formula</b> only");
+    expect(note("relative")).toContain("Use the shared settings");
   });
 });

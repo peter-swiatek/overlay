@@ -7,11 +7,10 @@ import {
 
 /**
  * What each condition adds to a layout's score when it is set and matches: a specific car counts
- * most, then the series, then car class / car type / track, then the session type, then the game.
+ * most, then car class, then car type / track, then the session type, then the game.
  */
 export const MATCH_WEIGHTS = {
-  car: 32,
-  series: 16,
+  car: 16,
   carClass: 8,
   carType: 4,
   track: 4,
@@ -39,12 +38,6 @@ export function matchScore(match: LayoutMatch, context: SimContext): number | nu
   if (match.cars.length > 0) {
     if (!namesHold(match.cars, context.carName)) return null;
     score += MATCH_WEIGHTS.car;
-  }
-  if (match.series.length > 0) {
-    if (context.seriesKey === null || !match.series.some((s) => s.key === context.seriesKey)) {
-      return null;
-    }
-    score += MATCH_WEIGHTS.series;
   }
   if (match.classes.length > 0) {
     if (!namesHold(match.classes, context.carClass)) return null;
@@ -94,7 +87,7 @@ export function pickLayout(
 }
 
 /**
- * Decides when the automatic switch looks again: only when the context (game, series, car, class,
+ * Decides when the automatic switch looks again: only when the context (game, car, class,
  * car type, session type, track) differs from the one it last acted on, so a group picked by hand stays until the
  * context next changes. An empty context (no sim connected) is ignored, so leaving the sim and
  * coming back to the same car and session keeps the group too.

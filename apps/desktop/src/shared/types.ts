@@ -199,6 +199,8 @@ export const IPC = {
   layoutsEditBegin: "layouts:edit-begin",
   /** Main window only: ends editing; takes `keep` (false puts the layout back as it was). */
   layoutsEditEnd: "layouts:edit-end",
+  /** Main window only: (layout id, instance id, on) gives an overlay its own settings in a layout. */
+  layoutsSetOwnSettings: "layouts:set-own-settings",
   /** Main window only: the update view; check now; restart to install; include test builds. */
   updatesGet: "updates:get",
   updatesCheck: "updates:check",
@@ -313,6 +315,7 @@ export interface OverlayApi {
     create(match?: Partial<LayoutMatch>, name?: string): Promise<LayoutsState>;
     editBegin(id: string): Promise<LayoutsState>;
     editEnd(keep: boolean): Promise<LayoutsState>;
+    setOwnSettings(id: string, instanceId: string, on: boolean): Promise<LayoutsState>;
     duplicate(id: string): Promise<LayoutsState>;
     rename(id: string, name: string): Promise<LayoutsState>;
     remove(id: string): Promise<LayoutsState>;

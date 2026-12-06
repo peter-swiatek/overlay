@@ -141,7 +141,6 @@ function fillSession(state: SimState, r: VarReader, info: IracingSessionInfo | n
   s.incidentPenaltyLimit = info?.incidentPenaltyLimit ?? null;
   s.teamRacing = info?.teamRacing ?? null;
   s.trackCategory = info?.trackCategory ?? null;
-  s.seriesKey = info?.seriesKey ?? null;
   s.timeOfDayS = nonNegativeBelow(r.number("SessionTimeOfDay"), SECONDS_PER_DAY + 1);
   s.typeName = entry?.typeName ?? null;
   s.trackUsage = entry?.trackRubberState ?? null;

@@ -8,9 +8,7 @@ import {
   MAX_LAYOUT_NAME,
   SESSION_TYPE_LABELS,
   SIM_LABELS,
-  defaultSeriesName,
   type LayoutMatch,
-  type LayoutSeries,
   type LayoutView,
   type LayoutsState,
 } from "../../../shared/layout-types";
@@ -44,6 +42,8 @@ export interface LayoutActions {
   editBegin(id: string): void;
   /** Ends editing: `keep` false puts the layout back as it was. */
   editEnd(keep: boolean): void;
+  /** Gives an overlay its own settings in a layout, or (false) goes back to the shared ones. */
+  setOwnSettings(id: string, instanceId: string, on: boolean): void;
 }
 
 type GameChoice = "any" | SimName;
@@ -185,100 +185,6 @@ function NameList({
   );
 }
 
-/** One series tag; its name can be changed (the sim reports only a number). */
-function SeriesTag({
-  series,
-  onRename,
-  onRemove,
-}: {
-  series: LayoutSeries;
-  onRename(name: string): void;
-  onRemove(): void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = (): void => {
-    if (draft !== null && draft.trim() !== "" && draft.trim() !== series.name)
-      onRename(draft.trim());
-    setDraft(null);
-  };
-  return (
-    <span className="lay-tag" title={`iRacing ${defaultSeriesName(series.key).toLowerCase()}`}>
-      {draft === null ? (
-        <button
-          type="button"
-          className="lay-tag-name"
-          aria-label={`Rename ${series.name}`}
-          onClick={() => setDraft(series.name)}
-        >
-          {series.name}
-        </button>
-      ) : (
-        <input
-          type="text"
-          className="lay-tag-input"
-          aria-label="Series name"
-          maxLength={MAX_CAR_NAME}
-          autoFocus
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            else if (e.key === "Escape") setDraft(null);
-          }}
-        />
-      )}
-      <button
-        type="button"
-        className="lay-tag-remove"
-        aria-label={`Remove ${series.name}`}
-        onClick={onRemove}
-      >
-        ×
-      </button>
-    </span>
-  );
-}
-
-function SeriesList({
-  series,
-  currentKey,
-  onChange,
-}: {
-  series: readonly LayoutSeries[];
-  currentKey: string | null;
-  onChange(next: LayoutSeries[]): void;
-}) {
-  const canAdd = currentKey !== null && !series.some((s) => s.key === currentKey);
-  return (
-    <div className="lay-tags" role="group" aria-label="Series">
-      {series.length === 0 && <span className="lay-any">Any</span>}
-      {series.map((s) => (
-        <SeriesTag
-          key={s.key}
-          series={s}
-          onRename={(name) => onChange(series.map((x) => (x.key === s.key ? { ...x, name } : x)))}
-          onRemove={() => onChange(series.filter((x) => x.key !== s.key))}
-        />
-      ))}
-      {canAdd && (
-        <button
-          type="button"
-          className="lay-link"
-          onClick={() =>
-            onChange([...series, { key: currentKey, name: defaultSeriesName(currentKey) }])
-          }
-        >
-          + Add current series
-        </button>
-      )}
-      {series.length === 0 && !canAdd && (
-        <span className="lay-hint">Join a session in the series to add it.</span>
-      )}
-    </div>
-  );
-}
-
 function UseWhen({
   layout,
   state,
@@ -305,18 +211,6 @@ function UseWhen({
           onChange={(game) => set({ game: game === "any" ? null : game })}
         />
       </CondRow>
-      {iracing && (
-        <CondRow
-          label="Series"
-          hint={match.game === null ? "iRacing only. Empty: any series" : "Empty: any series"}
-        >
-          <SeriesList
-            series={match.series}
-            currentKey={ctx.sim === "iracing" ? ctx.seriesKey : null}
-            onChange={(series) => set({ series })}
-          />
-        </CondRow>
-      )}
       <CondRow label="Session type" hint="None on: all sessions">
         <Chips
           label="Session type"
@@ -373,14 +267,18 @@ function UseWhen({
 
 function LayoutOverlays({
   layout,
+  active,
   overlays,
   actions,
 }: {
   layout: LayoutView;
+  /** The layout is on screen: its overlays' settings are the ones the Overlays page edits. */
+  active: boolean;
   overlays: readonly GroupOverlay[];
   actions: LayoutActions;
 }) {
   const offered = overlaysForGame(overlays, layout.match.game);
+  const own = new Set(layout.ownSettings);
   return (
     <div className="grp-block">
       <h3 className="grp-block-title">
@@ -389,17 +287,45 @@ function LayoutOverlays({
           {countOn(offered, layout.enabled)} of {offered.length} on
         </small>
       </h3>
+      <p className="lay-own-help">
+        Settings (columns, options, size) are shared by every layout. Choose <b>Own settings</b> to
+        give an overlay a separate copy in this layout, then change it on the Overlays page while
+        this layout is on screen
+        {active ? " (it is now)" : " (Use now or Edit positions puts it on screen)"}.
+      </p>
       <div className="grp-overlays" role="group" aria-label={`Overlays in ${layout.name}`}>
-        {offered.map((o) => (
-          <label key={o.id} className="grp-check">
-            <input
-              type="checkbox"
-              checked={layout.enabled[o.id] === true}
-              onChange={(e) => actions.setEnabled(layout.id, o.id, e.target.checked)}
-            />
-            {o.title}
-          </label>
-        ))}
+        {offered.map((o) => {
+          const on = layout.enabled[o.id] === true;
+          const hasOwn = own.has(o.id);
+          return (
+            <div key={o.id} className="lay-ov" data-own={hasOwn || undefined}>
+              <label className="grp-check">
+                <input
+                  type="checkbox"
+                  checked={on}
+                  onChange={(e) => actions.setEnabled(layout.id, o.id, e.target.checked)}
+                />
+                {o.title}
+              </label>
+              {(on || hasOwn) && (
+                <button
+                  type="button"
+                  className="lay-own"
+                  aria-pressed={hasOwn}
+                  aria-label={`Own settings for ${o.title} in ${layout.name}`}
+                  title={
+                    hasOwn
+                      ? "This layout has its own settings for this overlay. Click to use the shared settings again."
+                      : "Give this overlay its own settings in this layout (starts as a copy of the shared settings)."
+                  }
+                  onClick={() => actions.setOwnSettings(layout.id, o.id, !hasOwn)}
+                >
+                  {hasOwn ? "Own settings" : "Shared"}
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -519,7 +445,7 @@ function LayoutCard({
       ) : (
         <UseWhen layout={layout} state={state} actions={actions} />
       )}
-      <LayoutOverlays layout={layout} overlays={overlays} actions={actions} />
+      <LayoutOverlays layout={layout} active={active} overlays={overlays} actions={actions} />
     </li>
   );
 }
@@ -565,7 +491,7 @@ function NewLayoutMenu({
                 onClick={() => pick(() => actions.create(forNow))}
               >
                 For the current session
-                <small>{contextSummary(state.context, state.layouts)}</small>
+                <small>{contextSummary(state.context)}</small>
               </button>
               <hr />
             </>
@@ -639,23 +565,26 @@ export function LayoutsView({
   overlays: readonly GroupOverlay[];
   actions: LayoutActions;
 }) {
-  const now = contextLabels(state.context, state.layouts);
+  const now = contextLabels(state.context);
   const [picked, setPicked] = useState<string | null>(null);
   const preferred = picked ?? state.editingId;
   const selectedId = state.layouts.some((g) => g.id === preferred) ? preferred : state.activeId;
   const selected = state.layouts.find((l) => l.id === selectedId);
   const active = state.layouts.find((l) => l.id === state.activeId);
-  const facts: [string, string][] = [["Game", now.game]];
-  if (now.series !== null) facts.push(["Series", now.series]);
-  facts.push(["Car", now.car]);
+  const facts: [string, string][] = [
+    ["Game", now.game],
+    ["Car", now.car],
+  ];
   if (now.carClass !== null) facts.push(["Class", now.carClass]);
+  if (state.context.sim !== "lmu") facts.push(["Car type", now.carType]);
   facts.push(["Session", now.session], ["Track", now.track]);
   return (
     <>
       <EditBar state={state} actions={actions} />
       <p className="muted grp-intro">
         Make as many layouts as you like. Each one remembers which overlays are on and where they
-        sit; overlay settings are shared. The best-matching layout switches in automatically.
+        sit, and can keep its own settings for any overlay. The best-matching layout switches in
+        automatically.
       </p>
       <section className="ctl-section grp-now" aria-label="Current session">
         <dl className="grp-now-facts">

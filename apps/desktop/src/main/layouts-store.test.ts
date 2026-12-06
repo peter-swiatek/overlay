@@ -115,32 +115,17 @@ describe("parseMatch / patchMatch", () => {
     expect(parseMatch({ sims: [] }).game).toBeNull();
   });
 
-  it("reads series, car classes and tracks; a series without a name gets the default", () => {
+  it("reads car classes and tracks; files from before them read as any", () => {
     const parsed = parseMatch({
       game: "iracing",
-      series: [
-        { key: "series:447", name: " IMSA " },
-        { key: "series:447", name: "dup" },
-        { key: "league:12" },
-        { key: "bad" },
-        "series:1",
-      ],
+      series: [{ key: "series:447", name: "IMSA" }],
       classes: ["GTP", "gtp", "LMP2"],
       tracks: ["Daytona Road"],
     });
-    expect(parsed.series).toEqual([
-      { key: "series:447", name: "IMSA" },
-      { key: "league:12", name: "League 12" },
-    ]);
+    expect(parsed).not.toHaveProperty("series");
     expect(parsed.classes).toEqual(["GTP", "LMP2"]);
     expect(parsed.tracks).toEqual(["Daytona Road"]);
-    // Files from before these conditions read as "any".
-    expect(parseMatch({ game: "lmu" })).toMatchObject({ series: [], classes: [], tracks: [] });
-  });
-
-  it("drops series from a Le Mans Ultimate layout", () => {
-    const current = parseMatch({ game: "iracing", series: [{ key: "series:1", name: "A" }] });
-    expect(patchMatch(current, { game: "lmu" }).series).toEqual([]);
+    expect(parseMatch({ game: "lmu" })).toMatchObject({ classes: [], tracks: [] });
   });
 
   it("drops car types from a Le Mans Ultimate group", () => {
@@ -246,6 +231,7 @@ describe("naming helpers", () => {
       match: emptyMatch(),
       enabled: { relative: true, inputs: false },
       bounds: {},
+      own: {},
     });
     expect(view.enabled).toEqual({ relative: true, inputs: false });
     expect(view.isDefault).toBe(false);

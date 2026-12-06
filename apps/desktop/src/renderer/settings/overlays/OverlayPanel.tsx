@@ -44,6 +44,8 @@ import { displayDecimals, displayFactor, displayUnitLabel, roundTo } from "./uni
 export type SendPatch = (patch: OverlaySettingsPatch, debounceKey?: string) => void;
 
 export interface OverlayPanelProps {
+  /** Whose settings these are (shared or the layout on screen's own), under the header. */
+  layoutNote?: ReactNode;
   manifest: OverlayManifest;
   settings: OverlayInstanceSettings;
   sim: SimContext;
@@ -112,6 +114,7 @@ export function OverlayPanel({
   enabled,
   enableDisabled,
   onToggle,
+  layoutNote,
 }: OverlayPanelProps) {
   const [tab, setTab] = useState<string>("general");
   const [confirming, setConfirming] = useState(false);
@@ -147,6 +150,7 @@ export function OverlayPanel({
             </Button>
           ))}
       </header>
+      {layoutNote}
       <div className="ov-panel-sticky">
         {preview && <div className="ov-panel-preview">{preview}</div>}
         <PanelTabs

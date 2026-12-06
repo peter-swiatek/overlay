@@ -1,11 +1,10 @@
 import type { OverlayInstanceSettings, OverlayManifest } from "@overlay/overlays/contract";
 import { instanceNumber, instanceTitle, manifestForInstance } from "@overlay/overlays/instances";
-import type { SimName } from "@overlay/sim-core/types";
+import type { CarType, SimName } from "@overlay/sim-core/types";
 import {
   CAR_TYPE_LABELS,
   SESSION_TYPE_LABELS,
   SIM_LABELS,
-  defaultSeriesName,
   offeredForGame,
   type LayoutMatch,
   type LayoutView,
@@ -56,22 +55,9 @@ export function countOn(
   return offered.filter((o) => enabled[o.id] === true).length;
 }
 
-/** The name a series key goes by: the name given in any layout, else "Series <id>". */
-export function seriesName(key: string, layouts: readonly LayoutView[]): string {
-  for (const l of layouts) {
-    const found = l.match.series.find((s) => s.key === key);
-    if (found) return found.name;
-  }
-  return defaultSeriesName(key);
-}
-
 /** The current context in words, for the top of the page. */
-export function contextLabels(
-  context: SimContext,
-  layouts: readonly LayoutView[] = [],
-): {
+export function contextLabels(context: SimContext): {
   game: string;
-  series: string | null;
   car: string;
   carClass: string | null;
   carType: string;
@@ -83,13 +69,6 @@ export function contextLabels(
   if (context.testData) game = sim === null ? "Test data" : `Test data (${sim})`;
   return {
     game,
-    // Le Mans Ultimate has no series; iRacing hosted and test sessions have none either.
-    series:
-      context.sim === "iracing"
-        ? context.seriesKey === null
-          ? "None"
-          : seriesName(context.seriesKey, layouts)
-        : null,
     car: context.carName ?? "Unknown",
     carClass: context.carClass,
     carType:
@@ -126,27 +105,32 @@ export function layoutSections(
   return sections.filter((s) => s.layouts.length > 0);
 }
 
-/** The conditions a layout made "for the current session" gets: game, series and session type. */
+/** "Formula cars", "Sports cars", "Oval cars", "Dirt cars". */
+export function carsOfType(type: CarType): string {
+  const label = CAR_TYPE_LABELS[type];
+  return label.endsWith(" car") ? `${label}s` : `${label} cars`;
+}
+
+/**
+ * The conditions a layout made "for the current session" gets: the game, the car type (iRacing)
+ * or else the car class, and the session type.
+ */
 export function matchForContext(context: SimContext): Partial<LayoutMatch> | null {
   if (context.sim === null) return null;
   const match: Partial<LayoutMatch> = { game: context.sim };
-  if (context.sim === "iracing" && context.seriesKey !== null) {
-    match.series = [{ key: context.seriesKey, name: defaultSeriesName(context.seriesKey) }];
-  } else if (context.carClass !== null) {
-    // No series (Le Mans Ultimate, hosted sessions): the car class says what is being raced.
-    match.classes = [context.carClass];
-  }
+  if (context.sim === "iracing" && context.carType !== null) match.carTypes = [context.carType];
+  else if (context.carClass !== null) match.classes = [context.carClass];
   if (context.sessionType !== null) match.sessions = [context.sessionType];
   return match;
 }
 
 /** One line describing the current session, for the "New layout" menu. */
-export function contextSummary(context: SimContext, layouts: readonly LayoutView[]): string {
+export function contextSummary(context: SimContext): string {
   if (context.sim === null) return "No session";
   const parts: string[] = [SIM_LABELS[context.sim]];
-  if (context.sim === "iracing" && context.seriesKey !== null) {
-    parts.push(seriesName(context.seriesKey, layouts));
-  } else if (context.carClass !== null) parts.push(context.carClass);
+  if (context.sim === "iracing" && context.carType !== null) {
+    parts.push(carsOfType(context.carType));
+  } else if (context.carClass !== null) parts.push(`${context.carClass} class`);
   if (context.sessionType !== null) parts.push(SESSION_TYPE_LABELS[context.sessionType]);
   return parts.join(" · ");
 }
@@ -177,17 +161,9 @@ export function matchSummary(layout: LayoutView): string {
   const parts: string[] = [];
   const list = (names: readonly string[], one: string, many: string): string =>
     names.length === 1 ? `${names[0]}${one}` : `${names.length} ${many}`;
-  if (m.series.length > 0)
-    parts.push(
-      list(
-        m.series.map((x) => x.name),
-        "",
-        "series",
-      ),
-    );
   if (m.classes.length > 0) parts.push(list(m.classes, " class", "classes"));
   if (m.carTypes.length > 0) {
-    parts.push(`${m.carTypes.map((t) => CAR_TYPE_LABELS[t]).join(", ")} cars`);
+    parts.push(m.carTypes.map(carsOfType).join(", "));
   }
   if (m.cars.length > 0) parts.push(list(m.cars, "", "cars"));
   if (m.tracks.length > 0) parts.push(list(m.tracks, "", "tracks"));

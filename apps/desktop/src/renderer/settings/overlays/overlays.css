@@ -445,3 +445,27 @@
   font-size: 12px;
   color: var(--err);
 }
+
+/* Whose settings the panel edits: shared by all layouts, or one layout's own. */
+.ov-layout-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg);
+}
+.ov-layout-note b {
+  color: var(--text);
+}
+.ov-layout-note[data-own] {
+  color: #92400e;
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+}
+.ov-layout-note .lay-link {
+  font-size: 12px;
+}

@@ -29,6 +29,7 @@ function fakeSwitcher() {
     setAutoSwitch: vi.fn(),
     setEnabled: vi.fn(),
     beginEdit: vi.fn(),
+    setOwnSettings: vi.fn(),
     endEdit: vi.fn(),
     editingId: null,
   };
@@ -40,7 +41,7 @@ describe("layout IPC", () => {
     for (const channel of Object.keys(handlers)) {
       expect(() => handlers[channel]?.(from("overlay"))).toThrow(/Rejected IPC/);
     }
-    expect(Object.keys(handlers)).toHaveLength(11);
+    expect(Object.keys(handlers)).toHaveLength(12);
   });
 
   it("passes valid arguments on and answers with the new state", () => {
@@ -66,6 +67,10 @@ describe("layout IPC", () => {
     expect(sw.beginEdit).toHaveBeenCalledWith("layout-1");
     expect(sw.endEdit).toHaveBeenCalledTimes(1);
     expect(sw.endEdit).toHaveBeenCalledWith(false);
+    handlers[IPC.layoutsSetOwnSettings]?.(from("settings"), "layout-1", "leaderboard", true);
+    handlers[IPC.layoutsSetOwnSettings]?.(from("settings"), "layout-1", "leaderboard", 1);
+    expect(sw.setOwnSettings).toHaveBeenCalledTimes(1);
+    expect(sw.setOwnSettings).toHaveBeenCalledWith("layout-1", "leaderboard", true);
   });
 
   it("ignores malformed arguments", () => {

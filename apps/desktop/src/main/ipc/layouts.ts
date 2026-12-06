@@ -37,6 +37,14 @@ export function createLayoutIpcHandlers(
       }),
     ),
     [IPC.layoutsCreate]: handle(IPC.layoutsCreate, (match, name) => switcher.create(match, name)),
+    [IPC.layoutsSetOwnSettings]: handle(
+      IPC.layoutsSetOwnSettings,
+      withId((id, instanceId, on) => {
+        if (typeof instanceId === "string" && typeof on === "boolean") {
+          switcher.setOwnSettings(id, instanceId, on);
+        }
+      }),
+    ),
     [IPC.layoutsEditBegin]: handle(
       IPC.layoutsEditBegin,
       withId((id) => switcher.beginEdit(id)),

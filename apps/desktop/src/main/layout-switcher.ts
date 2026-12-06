@@ -8,7 +8,7 @@ import {
 } from "../shared/layout-types";
 import type { Layout } from "./layout";
 import { ContextChangeTracker, pickLayout } from "./layout-match";
-import type { LayoutsStore } from "./layouts-store";
+import { layoutSettingsOf, type LayoutOverlaySettings, type LayoutsStore } from "./layouts-store";
 
 /** The parts of the overlay manager a switch drives. */
 export interface SwitchableOverlays {
@@ -66,7 +66,10 @@ export class LayoutSwitcher {
     // The overlay settings are what the app last ran with: the active layout follows them.
     store.captureEnabled(settings.getAll());
     settings.onChange((id, s) => {
-      if (!this.applying) store.setEnabled(id, s.enabled);
+      if (this.applying) return;
+      store.setEnabled(id, s.enabled);
+      // A change to an overlay the active layout has its own settings for stays in that layout.
+      if (store.ownOf(store.activeId, id)) store.setOwn(store.activeId, id, layoutSettingsOf(s));
     });
     settings.onRemove((id) => store.forgetInstance(id));
     store.onChange(() => this.notify());
@@ -159,10 +162,75 @@ export class LayoutSwitcher {
     const target = store.get(id);
     if (!target) return false;
     if (store.activeId === id) return true;
+    const from = store.activeId;
     overlays.flushSave();
     store.setActive(id);
     overlays.replaceLayout(target.bounds);
+    this.applySettings(from, id);
     this.applyEnabled();
+    return true;
+  }
+
+  /**
+   * Swaps overlay settings between two layouts: an instance the new layout has its own settings
+   * for gets them (the shared ones are kept aside first); one only the old layout had its own
+   * settings for gets the shared ones back.
+   */
+  private applySettings(fromId: string, toId: string): void {
+    const { store, settings } = this.deps;
+    const live = settings.getAll();
+    const ids = new Set([
+      ...Object.keys(store.get(fromId)?.own ?? {}),
+      ...Object.keys(store.get(toId)?.own ?? {}),
+    ]);
+    for (const id of ids) {
+      const current = live[id];
+      if (!current) continue;
+      const wasOwn = store.ownOf(fromId, id) !== undefined;
+      const next = store.ownOf(toId, id);
+      if (!wasOwn) store.setShared(id, layoutSettingsOf(current));
+      const apply = next ?? store.sharedOf(id);
+      if (next === undefined) store.setShared(id, undefined);
+      if (apply) this.applyOverlaySettings(id, apply);
+    }
+  }
+
+  private applyOverlaySettings(id: string, s: LayoutOverlaySettings): void {
+    this.applying = true;
+    try {
+      this.deps.settings.update(id, { common: s.common, options: s.options });
+    } finally {
+      this.applying = false;
+    }
+  }
+
+  /**
+   * Gives an overlay its own settings in one layout (a copy of the shared settings), or (`on`
+   * false) goes back to the shared ones. In the active layout the overlay changes at once.
+   */
+  setOwnSettings(layoutId: string, instanceId: string, on: boolean): boolean {
+    const { store, settings } = this.deps;
+    const layout = store.get(layoutId);
+    const current = settings.getAll()[instanceId];
+    if (!layout || !current) return false;
+    const isActive = layoutId === store.activeId;
+    const has = store.ownOf(layoutId, instanceId) !== undefined;
+    if (on === has) return true;
+    if (on) {
+      // The shared settings: the live ones, unless the active layout has its own right now.
+      const activeOwn = store.ownOf(store.activeId, instanceId) !== undefined;
+      const shared = activeOwn ? store.sharedOf(instanceId) : layoutSettingsOf(current);
+      if (!shared) return false;
+      if (isActive) store.setShared(instanceId, shared);
+      store.setOwn(layoutId, instanceId, shared);
+      return true;
+    }
+    store.setOwn(layoutId, instanceId, undefined);
+    if (isActive) {
+      const shared = store.sharedOf(instanceId);
+      store.setShared(instanceId, undefined);
+      if (shared) this.applyOverlaySettings(instanceId, shared);
+    }
     return true;
   }
 

@@ -424,7 +424,6 @@ describe("TelemetryManager", () => {
     h.manager.start();
     const context: SimContext = {
       sim: "lmu",
-      seriesKey: null,
       carName: "Oreca 07",
       carClass: "LMP2",
       trackName: "Spa",

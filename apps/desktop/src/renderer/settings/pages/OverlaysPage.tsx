@@ -10,6 +10,7 @@ import { browserTimer, createDebouncer, registerFlusher } from "../overlays/debo
 import { simForGame } from "../overlays/model";
 import { OverlaysForm, defaultSelection } from "../overlays/OverlaysForm";
 import { createOverlaySender } from "../overlays/sender";
+import { LayoutSettingsNote, useLayoutsState } from "../layouts/LayoutSettingsNote";
 
 export function OverlaysPage() {
   const { settings: app } = useAppSettings();
@@ -19,6 +20,7 @@ export function OverlaysPage() {
   const [choice, setChoice] = useState<TelemetrySourceChoice>("auto");
   const [status, setStatus] = useState<TelemetryEvent | null>(null);
   const debouncer = useMemo(() => createDebouncer(browserTimer), []);
+  const [layouts, setLayouts] = useLayoutsState();
   const sender = useMemo(
     () =>
       createOverlaySender({
@@ -86,6 +88,21 @@ export function OverlaysPage() {
   const developerEnabled = app.developer.enabled;
   return (
     <OverlaysForm
+      layoutNote={(id) =>
+        layouts && (
+          <LayoutSettingsNote
+            state={layouts}
+            instanceId={id}
+            onSetOwn={(on) => {
+              // Pending edits belong to the settings shown now.
+              debouncer.flush();
+              void window.overlayApi.layouts
+                .setOwnSettings(layouts.activeId, id, on)
+                .then(setLayouts);
+            }}
+          />
+        )
+      }
       manifests={OVERLAY_MANIFESTS}
       all={all}
       developerEnabled={developerEnabled}

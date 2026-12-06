@@ -70,6 +70,7 @@ export function LayoutsPage() {
       setEnabled: (id, instanceId, on) => apply(api.setEnabled(id, instanceId, on)),
       editBegin: (id) => apply(api.editBegin(id)),
       editEnd: (keep) => apply(api.editEnd(keep)),
+      setOwnSettings: (id, instanceId, on) => apply(api.setOwnSettings(id, instanceId, on)),
     };
   }, []);
 

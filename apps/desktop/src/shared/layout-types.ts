@@ -43,19 +43,9 @@ export const CAR_TYPE_LABELS: Readonly<Record<CarType, string>> = {
   dirt: "Dirt",
 };
 
-/** A series a layout is for: the sim's key and the name the user knows it by. */
-export interface LayoutSeries {
-  /** iRacing "series:<SeriesID>" or "league:<LeagueID>". */
-  key: string;
-  /** The sim reports only the id, so the user names it (defaults to "Series <id>"). */
-  name: string;
-}
-
 /** When a layout is picked automatically. Null or an empty list means "any". */
 export interface LayoutMatch {
   game: SimName | null;
-  /** iRacing only: empty for a Le Mans Ultimate layout (it has no series). */
-  series: LayoutSeries[];
   sessions: SessionType[];
   /** iRacing only: empty for a Le Mans Ultimate layout. */
   carTypes: CarType[];
@@ -67,17 +57,9 @@ export interface LayoutMatch {
   tracks: string[];
 }
 
-/** The default name of a series the user has not named: "Series 4012" or "League 1234". */
-export function defaultSeriesName(key: string): string {
-  const [kind, id] = key.split(":");
-  return `${kind === "league" ? "League" : "Series"} ${id ?? key}`;
-}
-
-/** What the automatic switch looks at: the sim, series, the player's car, session and track. */
+/** What the automatic switch looks at: the sim, the player's car, the session and the track. */
 export interface SimContext {
   sim: SimName | null;
-  /** iRacing series or league key (see LayoutSeries); null otherwise. */
-  seriesKey: string | null;
   carName: string | null;
   carClass: string | null;
   trackName: string | null;
@@ -90,7 +72,6 @@ export interface SimContext {
 
 export const EMPTY_SIM_CONTEXT: SimContext = {
   sim: null,
-  seriesKey: null,
   carName: null,
   carClass: null,
   trackName: null,
@@ -102,7 +83,6 @@ export const EMPTY_SIM_CONTEXT: SimContext = {
 export function sameSimContext(a: SimContext, b: SimContext): boolean {
   return (
     a.sim === b.sim &&
-    a.seriesKey === b.seriesKey &&
     a.carName === b.carName &&
     a.carClass === b.carClass &&
     a.trackName === b.trackName &&
@@ -116,7 +96,6 @@ export function sameSimContext(a: SimContext, b: SimContext): boolean {
 export function isEmptySimContext(context: SimContext): boolean {
   return (
     context.sim === null &&
-    context.seriesKey === null &&
     context.carName === null &&
     context.carClass === null &&
     context.trackName === null &&
@@ -132,14 +111,16 @@ export interface LayoutView {
   /** The fallback layout ("Everything else"). */
   isDefault: boolean;
   match: LayoutMatch;
-  /** Instance id to on/off in this group (missing means off). */
+  /** Instance id to on/off in this layout (missing means off). */
   enabled: Record<string, boolean>;
+  /** Instances that use this layout's own settings instead of the shared ones. */
+  ownSettings: string[];
 }
 
 export interface LayoutsState {
   layouts: LayoutView[];
   activeId: string;
-  /** Switch layouts when the game, series, car, session type or track changes. */
+  /** Switch layouts when the game, car, session type or track changes. */
   autoSwitch: boolean;
   context: SimContext;
   /** The layout whose positions are being edited (automatic switching paused), or null. */
@@ -153,7 +134,7 @@ export function offeredForGame(sims: readonly SimName[], game: SimName | null): 
 
 /** Longest layout name kept. */
 export const MAX_LAYOUT_NAME = 40;
-/** Most entries one condition list (cars, classes, tracks, series) keeps. */
+/** Most entries one condition list (cars, classes, tracks) keeps. */
 export const MAX_LAYOUT_CARS = 50;
-/** Longest car, class, track or series name kept. */
+/** Longest car, class or track name kept. */
 export const MAX_CAR_NAME = 80;

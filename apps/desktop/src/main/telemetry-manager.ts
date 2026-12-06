@@ -275,12 +275,13 @@ function isContextEvent(message: unknown): message is TelemetryContextEvent {
   if (typeof message !== "object" || message === null) return false;
   const { type, context } = message as { type?: unknown; context?: unknown };
   if (type !== "context" || typeof context !== "object" || context === null) return false;
-  const { sim, seriesKey, carName, carClass, trackName, carType, sessionType, testData } =
-    context as Record<string, unknown>;
+  const { sim, carName, carClass, trackName, carType, sessionType, testData } = context as Record<
+    string,
+    unknown
+  >;
   const text = (v: unknown): boolean => v === null || typeof v === "string";
   return (
     (sim === null || sim === "iracing" || sim === "lmu") &&
-    text(seriesKey) &&
     text(carName) &&
     text(carClass) &&
     text(trackName) &&

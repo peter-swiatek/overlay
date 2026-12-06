@@ -2,7 +2,7 @@ import { iracingCarType, type SimState } from "@overlay/sim-core";
 import type { SimContext } from "../shared/layout-types";
 
 /**
- * The (game, series, car, car class, car type, session type, track) a frame belongs to, for the
+ * The (game, car, car class, car type, session type, track) a frame belongs to, for the
  * automatic layout switch:
  * the player's car, or the car the camera is on while the player has none (spectating, replay).
  * The car type is iRacing only.
@@ -22,7 +22,6 @@ export function simContextOf(state: SimState): SimContext {
       : null;
   return {
     sim: state.sim,
-    seriesKey: state.sim === "iracing" ? (state.session.seriesKey ?? null) : null,
     carName,
     carClass: car?.className?.trim() || null,
     trackName: state.session.trackName?.trim() || null,
