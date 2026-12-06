@@ -302,3 +302,60 @@
   font-weight: 400;
   color: var(--muted);
 }
+
+/* The labelled mini overlay on each theme card. */
+.ap-mock {
+  display: block;
+  padding: 6px;
+  border-radius: 6px;
+  background:
+    repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 0 0 / 10px 10px,
+    #5b6270;
+}
+.ap-mock-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--ov-border);
+  border-radius: 4px;
+  background: var(--ov-bg);
+  font-family: var(--ov-font-family);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ov-text);
+}
+.ap-mock-panel > span {
+  padding: 3px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ap-mock-title {
+  color: var(--ov-accent);
+  font-weight: 700;
+  border-bottom: 2px solid var(--ov-accent);
+}
+.ap-mock-header {
+  background: var(--ov-header);
+  color: var(--ov-text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 9px;
+}
+.ap-mock-row {
+  background: var(--ov-row);
+}
+.ap-mock-row[data-alt] {
+  background: var(--ov-row-alt);
+}
+.ap-mock-row[data-own] {
+  background: var(--ov-own-row);
+  font-weight: 700;
+}
+.ap-mock-muted {
+  color: var(--ov-text-muted);
+}
+.ap-mock-panel > span + span {
+  border-top: 1px solid var(--ov-border);
+}

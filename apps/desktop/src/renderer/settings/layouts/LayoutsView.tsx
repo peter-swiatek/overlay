@@ -12,12 +12,13 @@ import {
   type LayoutView,
   type LayoutsState,
 } from "../../../shared/layout-types";
-import { Button, Row, Section, Segmented, Toggle } from "../controls";
+import { Button, Row, Segmented, Toggle } from "../controls";
 import {
   addCar,
   contextLabels,
   countOn,
   hasCar,
+  matchSummary,
   overlaysForGame,
   toggleIn,
   type GroupOverlay,
@@ -254,19 +255,22 @@ function GroupName({ group, actions }: { group: LayoutView; actions: LayoutActio
 function GroupCard({
   group,
   active,
+  shown,
   overlays,
   currentCar,
   actions,
 }: {
   group: LayoutView;
   active: boolean;
+  /** Only the group picked in the list is shown; the others stay rendered but hidden. */
+  shown: boolean;
   overlays: readonly GroupOverlay[];
   currentCar: string | null;
   actions: LayoutActions;
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   return (
-    <li className="ctl-section grp-card" data-active={active || undefined}>
+    <li className="ctl-section grp-card" data-active={active || undefined} hidden={!shown}>
       <div className="grp-head">
         <GroupName group={group} actions={actions} />
         {active ? (
@@ -284,9 +288,15 @@ function GroupCard({
           </Button>
           <Button onClick={() => actions.duplicate(group.id)}>Duplicate</Button>
           {!group.isDefault && (
-            <Button variant="danger" onClick={() => setConfirmingDelete(true)}>
-              Delete
-            </Button>
+            <button
+              type="button"
+              className="grp-delete"
+              aria-label={`Delete ${group.name}`}
+              title="Delete group"
+              onClick={() => setConfirmingDelete(true)}
+            >
+              <TrashIcon />
+            </button>
           )}
         </span>
       </div>
@@ -327,54 +337,107 @@ export function LayoutsView({
   actions: LayoutActions;
 }) {
   const now = contextLabels(state.context);
+  const [picked, setPicked] = useState<string | null>(null);
+  const selectedId = state.layouts.some((g) => g.id === picked) ? picked : state.activeId;
   return (
     <>
       <p className="muted grp-intro">
         Groups switch automatically by game, session and car type. Positions and which overlays are
         on are kept per group; overlay settings are shared.
       </p>
-      <Section title="Current session">
-        <Row label="Game">
-          <span className="grp-value">{now.game}</span>
-        </Row>
-        <Row label="Car">
-          <span className="grp-value">{now.car}</span>
-        </Row>
-        <Row label="Car type">
-          <span className="grp-value">{now.carType}</span>
-        </Row>
-        <Row label="Session">
-          <span className="grp-value">{now.session}</span>
-        </Row>
-        <Row
-          label="Switch groups automatically"
-          help="A group you pick by hand stays until the game, car or session changes."
-        >
+      <section className="ctl-section grp-now" aria-label="Current session">
+        <h2>Current session</h2>
+        <dl className="grp-now-facts">
+          <div>
+            <dt>Game</dt>
+            <dd>{now.game}</dd>
+          </div>
+          <div>
+            <dt>Car</dt>
+            <dd>{now.car}</dd>
+          </div>
+          <div>
+            <dt>Car type</dt>
+            <dd>{now.carType}</dd>
+          </div>
+          <div>
+            <dt>Session</dt>
+            <dd>{now.session}</dd>
+          </div>
+        </dl>
+        <label className="grp-now-auto">
+          <span>
+            Switch groups automatically
+            <small className="muted">
+              A group you pick by hand stays until the game, car or session changes.
+            </small>
+          </span>
           <Toggle
             label="Switch groups automatically"
             checked={state.autoSwitch}
             onChange={(on) => actions.setAutoSwitch(on)}
           />
-        </Row>
-      </Section>
-      <ul className="grp-list">
-        {state.layouts.map((group) => (
-          <GroupCard
-            key={group.id}
-            group={group}
-            active={group.id === state.activeId}
-            overlays={overlays}
-            currentCar={state.context.carName}
-            actions={actions}
-          />
-        ))}
-      </ul>
-      <div className="grp-footer">
-        <Button variant="primary" onClick={actions.create}>
-          New group
-        </Button>
-        <small className="muted">Starts as a copy of the active group.</small>
+        </label>
+      </section>
+      <div className="grp-page">
+        <aside className="grp-side">
+          <ul className="grp-nav" aria-label="Groups">
+            {state.layouts.map((g) => {
+              const on = countOn(overlaysForGame(overlays, g.match.game), g.enabled);
+              return (
+                <li key={g.id}>
+                  <button
+                    type="button"
+                    aria-current={g.id === selectedId ? "true" : undefined}
+                    data-active={g.id === state.activeId || undefined}
+                    onClick={() => setPicked(g.id)}
+                  >
+                    <span className="grp-nav-name">
+                      <span className="grp-nav-dot" aria-hidden="true" />
+                      {g.name}
+                      {g.id === state.activeId && <em className="grp-nav-now">Now</em>}
+                    </span>
+                    <small className="grp-nav-sum">{matchSummary(g)}</small>
+                    <small className="grp-nav-sum">
+                      {on} overlay{on === 1 ? "" : "s"}
+                    </small>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Button onClick={actions.create}>+ New group</Button>
+          <small className="muted grp-new-note">Starts as a copy of the active group.</small>
+        </aside>
+        <ul className="grp-list">
+          {state.layouts.map((group) => (
+            <GroupCard
+              key={group.id}
+              group={group}
+              active={group.id === state.activeId}
+              shown={group.id === selectedId}
+              overlays={overlays}
+              currentCar={state.context.carName}
+              actions={actions}
+            />
+          ))}
+        </ul>
       </div>
     </>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+      <path
+        d="M6 2h4M2.5 4h11M4 4l.7 9.2a1 1 0 0 0 1 .8h4.6a1 1 0 0 0 1-.8L12 4M6.5 6.5v5M9.5 6.5v5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

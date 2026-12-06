@@ -6,6 +6,7 @@ import {
   SESSION_TYPE_LABELS,
   SIM_LABELS,
   offeredForGame,
+  type LayoutView,
   type SimContext,
 } from "../../../shared/layout-types";
 
@@ -93,4 +94,19 @@ export function addCar(cars: readonly string[], name: string): string[] {
   const trimmed = name.trim();
   if (trimmed === "" || hasCar(cars, trimmed)) return [...cars];
   return [...cars, trimmed];
+}
+
+/** One line on when a group is used, for the group list. */
+export function matchSummary(group: LayoutView): string {
+  if (group.isDefault) return "When nothing else matches";
+  const m = group.match;
+  const parts = [m.game ? SIM_LABELS[m.game] : "Any game"];
+  parts.push(
+    m.sessions.length === 0
+      ? "all sessions"
+      : m.sessions.map((s) => SESSION_TYPE_LABELS[s]).join(", "),
+  );
+  if (m.carTypes.length > 0) parts.push(m.carTypes.map((t) => CAR_TYPE_LABELS[t]).join(", "));
+  if (m.cars.length > 0) parts.push(m.cars.length === 1 ? m.cars[0]! : `${m.cars.length} cars`);
+  return parts.join(" · ");
 }

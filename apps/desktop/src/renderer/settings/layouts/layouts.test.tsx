@@ -10,6 +10,7 @@ import {
   countOn,
   groupOverlays,
   hasCar,
+  matchSummary,
   overlaysForGame,
   toggleIn,
   type GroupOverlay,
@@ -77,6 +78,13 @@ const card = (html: string, name: string): string => {
 };
 
 describe("overlay groups model", () => {
+  it("sums up when each group is used", () => {
+    const [formula, lmu, fallback] = state().layouts;
+    expect(matchSummary(formula!)).toBe("iRacing · Race · Formula · Dallara F3");
+    expect(matchSummary(lmu!)).toBe("Le Mans Ultimate · all sessions");
+    expect(matchSummary(fallback!)).toBe("When nothing else matches");
+  });
+
   it("lists every instance with its title in manifest order, developer overlays only with tools on", () => {
     const settings = {
       "data-frames:2": { name: "" },
@@ -158,7 +166,7 @@ describe("LayoutsView", () => {
     );
   });
 
-  it("shows each group as a card with everything visible, the fallback last", () => {
+  it("lists every group and shows only the picked one, the active group by default", () => {
     const html = render(state());
     expect(html.indexOf("Everything else")).toBeGreaterThan(html.indexOf("Le Mans Ultimate"));
     expect(html.match(/class="grp-active"/g)).toHaveLength(1);
@@ -168,7 +176,9 @@ describe("LayoutsView", () => {
     expect(html).toContain("New group");
     // Names are edited in place; the fallback's name is fixed and it cannot be deleted.
     expect(html.match(/aria-label="Group name"/g)).toHaveLength(2);
-    expect(html.match(/>Delete</g)).toHaveLength(2);
+    expect(html.match(/aria-label="Delete /g)).toHaveLength(2);
+    expect(html.match(/<li class="ctl-section grp-card"[^>]*hidden=""/g)).toHaveLength(2);
+    expect(card(html, "iRacing formula")).not.toMatch(/^[^>]*hidden=""/);
     expect(card(html, "Everything else")).toContain("Used when no other group matches.");
   });
 

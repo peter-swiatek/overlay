@@ -2,12 +2,28 @@ import type { Theme, ThemeState, Typography } from "@overlay/theme/types";
 import { ThemeScope } from "./ThemeScope";
 import "./appearance.css";
 
-const SWATCHES = [
-  ["backgroundTint", "--ov-bg"],
-  ["row", "--ov-row"],
-  ["accent", "--ov-accent"],
-  ["ownRow", "--ov-own-row"],
-] as const;
+/**
+ * A tiny generic overlay drawn in the theme, each part labelled with the colour it shows, so a
+ * card says what every colour is for.
+ */
+function ThemeMock() {
+  return (
+    <span className="ap-mock" aria-hidden="true">
+      <span className="ap-mock-panel">
+        <span className="ap-mock-title">Accent</span>
+        <span className="ap-mock-header">Header</span>
+        <span className="ap-mock-row">Background &amp; row</span>
+        <span className="ap-mock-row" data-alt="">
+          Alternate row
+        </span>
+        <span className="ap-mock-row" data-own="">
+          Your row
+        </span>
+        <span className="ap-mock-row ap-mock-muted">Muted text</span>
+      </span>
+    </span>
+  );
+}
 
 function ThemeCard({
   theme,
@@ -42,13 +58,7 @@ function ThemeCard({
           {custom && <span className="ap-tag">Custom</span>}
           {active && <span className="ap-active">Active</span>}
         </span>
-        <span className="ap-swatches">
-          {SWATCHES.map(([key, variable]) => (
-            <span key={key} className="ap-swatch" data-token={key}>
-              <span style={{ background: `var(${variable})` }} />
-            </span>
-          ))}
-        </span>
+        <ThemeMock />
       </button>
     </ThemeScope>
   );
