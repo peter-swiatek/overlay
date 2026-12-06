@@ -113,6 +113,7 @@ let zorder: ZOrderKeeper | undefined;
 let webPages: WebPageHost | undefined;
 let twitchChat: TwitchChatHub | undefined;
 let hotkeys: HotkeysService | undefined;
+let hotkeysStore: HotkeysStore | undefined;
 const gamepadWindow = new GamepadWindow();
 /** How far the "Cycle Leaderboard class" hotkey has stepped (runtime only; see classFilterAt). */
 let leaderboardClassStep = 0;
@@ -590,13 +591,18 @@ if (!app.requestSingleInstanceLock()) {
         quit: () => app.quit(),
       },
       appSettingsStore,
+      () => hotkeysStore?.load().bindings["toggle-edit"]?.key,
     );
     updater.start();
 
     // Keyboard shortcuts and wheel / button-box buttons, shared by every layout.
-    const hotkeysStore = new HotkeysStore(join(userData, "hotkeys.json"));
+    const keyStore = new HotkeysStore(join(userData, "hotkeys.json"));
+    hotkeysStore = keyStore;
+    // The tray's Locked item shows the lock / unlock key.
+    keyStore.onChange(() => tray?.refresh());
+    tray.refresh();
     const hotkeyService = new HotkeysService({
-      store: hotkeysStore,
+      store: keyStore,
       registrar: globalShortcut,
       run: (actionId) =>
         runHotkeyAction(actionId, {
@@ -616,11 +622,11 @@ if (!app.requestSingleInstanceLock()) {
     });
     hotkeys = hotkeyService;
     registerHotkeysIpc(ctx, {
-      store: hotkeysStore,
+      store: keyStore,
       service: hotkeyService,
       isGamepadSender: (sender) => gamepadWindow.isSender(sender),
     });
-    overlaySettings.onRemove((id) => hotkeysStore.removeOverlayToggle(id));
+    overlaySettings.onRemove((id) => keyStore.removeOverlayToggle(id));
     hotkeyService.start();
 
     // A start by hand shows the window; a login start (--hidden) stays in the tray.

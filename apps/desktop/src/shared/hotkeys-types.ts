@@ -160,6 +160,36 @@ export function normalizeAccelerator(text: string): string | null {
   return parsed === null ? null : [...parsed.modifiers, parsed.key].join("+");
 }
 
+const MODIFIER_LABELS: Record<string, string> = {
+  Control: "Ctrl",
+  Alt: "Alt",
+  Shift: "Shift",
+  Super: "Win",
+};
+
+const KEY_LABELS: Record<string, string> = {
+  PageUp: "PgUp",
+  PageDown: "PgDn",
+  Delete: "Del",
+  Insert: "Ins",
+  Escape: "Esc",
+  numadd: "Num +",
+  numsub: "Num -",
+  nummult: "Num *",
+  numdiv: "Num /",
+  numdec: "Num .",
+};
+
+/** "Control+Shift+F9" as "Ctrl + Shift + F9". */
+export function formatAccelerator(accelerator: string): string {
+  const parsed = parseAccelerator(accelerator);
+  if (parsed === null) return accelerator;
+  const key = /^num[0-9]$/.test(parsed.key)
+    ? `Num ${parsed.key.slice(3)}`
+    : (KEY_LABELS[parsed.key] ?? parsed.key);
+  return [...parsed.modifiers.map((m) => MODIFIER_LABELS[m] ?? m), key].join(" + ");
+}
+
 /**
  * A short device name from a `Gamepad.id`: Chromium appends "(Vendor: 0eb7 Product: 0006)" or
  * "(STANDARD GAMEPAD ...)", and some platforms prefix "0eb7-0006-". Those parts are dropped.

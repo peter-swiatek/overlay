@@ -37,6 +37,8 @@ export class AppTray {
     private readonly updater: Updater,
     private readonly actions: TrayActions,
     private readonly appSettings: AppSettingsStore,
+    /** The lock / unlock hotkey now (an accelerator), or undefined when unbound. */
+    private readonly lockKey: () => string | undefined = () => undefined,
   ) {
     this.tray = new Tray(nativeImage.createFromPath(trayIconPath()));
     this.tray.setToolTip(trayTooltip(BUILD_INFO));
@@ -52,6 +54,7 @@ export class AppTray {
           {
             overlaysVisible: this.overlays.isVisible,
             overlaysLocked: !this.overlays.isEditMode,
+            lockKey: this.lockKey(),
           },
           {
             showMainWindow: () => this.actions.showMainWindow(),
