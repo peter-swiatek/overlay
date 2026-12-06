@@ -1,4 +1,3 @@
-import { formatDriverName, formatLapTime, LicencePill } from "@overlay/ui";
 import type { Theme, ThemeState, Typography } from "@overlay/theme/types";
 import { ThemeScope } from "./ThemeScope";
 import "./appearance.css";
@@ -16,6 +15,7 @@ function ThemeCard({
   active,
   custom,
   onSelect,
+  onPeek,
 }: {
   theme: Theme;
   /** The global typography, so a card shows the theme as the overlays would. */
@@ -23,6 +23,7 @@ function ThemeCard({
   active: boolean;
   custom: boolean;
   onSelect(id: string): void;
+  onPeek?(id: string | null): void;
 }) {
   return (
     <ThemeScope theme={theme} typography={typography} className="ap-card-scope">
@@ -31,6 +32,10 @@ function ThemeCard({
         className="ap-card"
         aria-pressed={active}
         onClick={() => onSelect(theme.id)}
+        onMouseEnter={() => onPeek?.(theme.id)}
+        onMouseLeave={() => onPeek?.(null)}
+        onFocus={() => onPeek?.(theme.id)}
+        onBlur={() => onPeek?.(null)}
       >
         <span className="ap-card-head">
           <span className="ap-card-name">{theme.name}</span>
@@ -44,12 +49,6 @@ function ThemeCard({
             </span>
           ))}
         </span>
-        <span className="ap-sample">
-          <span className="ap-sample-pos">3</span>
-          <LicencePill licence="A 3.41" />
-          <span className="ap-sample-name">{formatDriverName("Max Example", "full")}</span>
-          <span className="ap-sample-time">{formatLapTime(102.318)}</span>
-        </span>
       </button>
     </ThemeScope>
   );
@@ -59,9 +58,12 @@ function ThemeCard({
 export function ThemeGallery({
   state,
   onSelect,
+  onPeek,
 }: {
   state: ThemeState;
   onSelect(id: string): void;
+  /** The theme under the pointer or focus, or null when it leaves. */
+  onPeek?(id: string | null): void;
 }) {
   return (
     <div className="ap-gallery">
@@ -73,6 +75,7 @@ export function ThemeGallery({
           active={t.id === state.activeId}
           custom={false}
           onSelect={onSelect}
+          onPeek={onPeek}
         />
       ))}
       {state.custom.map((t) => (
@@ -83,6 +86,7 @@ export function ThemeGallery({
           active={t.id === state.activeId}
           custom
           onSelect={onSelect}
+          onPeek={onPeek}
         />
       ))}
     </div>

@@ -1,6 +1,5 @@
 import { LOCKED_COLOURS } from "@overlay/theme";
 import type { LockedColourKey } from "@overlay/theme/types";
-import { Section } from "../controls";
 import "./appearance.css";
 
 export const LOCKED_GROUPS: readonly {
@@ -77,10 +76,13 @@ export const LOCKED_GROUPS: readonly {
 /** Read-only legend: there is deliberately no input for a locked colour. */
 export function LockedColours() {
   return (
-    <Section
-      title="Locked colours"
-      description="Not part of any theme. No theme, import or share code can change these."
-    >
+    <details className="ctl-section ap-locked-section">
+      <summary>
+        <h2>Locked colours</h2>
+        <span className="muted">
+          Flags, licences, gains and losses. Not part of any theme, so no theme can change them.
+        </span>
+      </summary>
       <div className="ap-locked">
         {LOCKED_GROUPS.map((group) => (
           <div key={group.title} className="ap-locked-group">
@@ -98,6 +100,6 @@ export function LockedColours() {
         ))}
         <p className="muted">Class colours come from the sim and are locked too.</p>
       </div>
-    </Section>
+    </details>
   );
 }

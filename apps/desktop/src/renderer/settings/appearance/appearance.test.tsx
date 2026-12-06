@@ -196,7 +196,29 @@ describe("AppearanceForm", () => {
     ).toHaveLength(1);
     expect(html.match(/ap-active/g)).toHaveLength(1);
     expect(html).toContain("Custom");
-    expect(html).toContain("Max Example");
+  });
+
+  it("previews a real overlay in the active theme", () => {
+    const seen: string[] = [];
+    const html = renderToStaticMarkup(
+      <AppearanceForm
+        state={stateOf(custom.id, [custom])}
+        combinePills={false}
+        error={null}
+        onSelect={noop}
+        onTypography={noop}
+        onCreate={noop}
+        onCombinePills={noop}
+        onState={noop}
+        renderPreview={(active, label) => {
+          seen.push(active.theme.id);
+          return <p>{label}</p>;
+        }}
+      />,
+    );
+    expect(seen).toEqual([custom.id]);
+    expect(html).toContain('class="ap-theme-preview"');
+    expect(html).toContain("Night Stint (active)");
   });
 
   it("renders every font in the closed picker's list, each name in its own family", () => {

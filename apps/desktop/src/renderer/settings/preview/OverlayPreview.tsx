@@ -57,6 +57,10 @@ export interface OverlayPreviewProps {
   size: OverlaySize | null;
   /** Called after each render pass and on resize/font load with the latest measurements. */
   onMeasure(measure: PreviewMeasure): void;
+  /** Draws the overlay in this theme instead of the active one (the theme gallery's preview). */
+  theme?: ActiveTheme;
+  /** Cap on the preview's height as a share of the window height. */
+  maxHeightShare?: number;
 }
 
 /** Cap on how tall the scaled preview may get, as a share of the window height. */
@@ -147,10 +151,18 @@ function useDemoFeed(store: FrameStore, paused: boolean): void {
 }
 
 /** Live preview of one overlay on demo data. */
-export function OverlayPreview({ manifest, settings, size, onMeasure }: OverlayPreviewProps) {
+export function OverlayPreview({
+  manifest,
+  settings,
+  size,
+  onMeasure,
+  theme: themeOverride,
+  maxHeightShare = MAX_HEIGHT_SHARE,
+}: OverlayPreviewProps) {
   const module = moduleById(manifest.id);
   const app = useAppSettings();
-  const theme = useActiveTheme();
+  const activeTheme = useActiveTheme();
+  const theme = themeOverride ?? activeTheme;
   const paused = usePaused();
   const store = useMemo(() => createFrameStore(fallbackFrame()), []);
   useDemoFeed(store, paused);
@@ -208,7 +220,7 @@ export function OverlayPreview({ manifest, settings, size, onMeasure }: OverlayP
       const shellZoom = zoomRatio(pane.getBoundingClientRect().width, pane.offsetWidth);
       // Local px of the pane times the zoom are the screen px the overlay is drawn in.
       const availW = Math.max(0, pane.clientWidth - padX) * shellZoom;
-      const availH = window.innerHeight * MAX_HEIGHT_SHARE;
+      const availH = window.innerHeight * maxHeightShare;
       const fit = fitScale({ width: availW, height: availH }, real);
       setLayout((prev) =>
         prev.fit === fit && prev.shellZoom === shellZoom ? prev : { fit, shellZoom },
@@ -222,7 +234,7 @@ export function OverlayPreview({ manifest, settings, size, onMeasure }: OverlayP
       observer?.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [real.width, real.height]);
+  }, [real.width, real.height, maxHeightShare]);
 
   // Report the table width and ch after each render, on resize and when fonts load.
   useLayoutEffect(() => {
