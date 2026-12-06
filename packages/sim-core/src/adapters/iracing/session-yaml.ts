@@ -45,6 +45,8 @@ export interface IracingDriver {
   carPath?: string | null;
   /** DriverInfo FlairName: the country flair the member picked, e.g. "Australia", "-none-". */
   flairName?: string | null;
+  /** DriverInfo UserID of the driver in the car; null when missing. */
+  userId?: number | null;
 }
 
 export interface IracingSessionInfo {
@@ -80,6 +82,8 @@ export interface IracingSessionInfo {
   currentSessionNum: number | null;
   sessions: IracingSessionEntry[];
   driverCarIdx: number | null;
+  /** DriverInfo DriverUserID: the member running this sim, whoever is driving their car. */
+  driverUserId?: number | null;
   /** DriverCarFuelMaxLtr x DriverCarMaxFuelPct. */
   fuelCapacityL: number | null;
   /** Spectators are left out; the pace car is kept and flagged. */
@@ -125,6 +129,7 @@ export function parseSessionYaml(text: string): IracingSessionInfo {
       return parsed === null ? [] : [parsed];
     }),
     driverCarIdx: int(driver["DriverCarIdx"]),
+    driverUserId: int(driver["DriverUserID"]),
     fuelCapacityL: fuelCapacity(driver),
     drivers,
   };
@@ -244,6 +249,7 @@ function extractDriver(d: Dict): IracingDriver | null {
     teamName: str(d["TeamName"]),
     carPath: str(d["CarPath"]),
     flairName: str(d["FlairName"]),
+    userId: int(d["UserID"]),
   };
 }
 

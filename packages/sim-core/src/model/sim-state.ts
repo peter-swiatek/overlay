@@ -158,6 +158,8 @@ export interface Car {
   license: string | null;
   /** iRacing DriverInfo TeamName; LMU null unless reliably parsed. */
   teamName: string | null;
+  /** iRacing member id of the driver in the car; absent or null elsewhere. */
+  driverId?: number | null;
   /** LMU per-vehicle world position; iRacing null. */
   worldPos: Vec3 | null;
   /** LMU per-vehicle fuel fraction 0..1; iRacing null. */
@@ -390,6 +392,11 @@ export interface SimState {
   conditions: Conditions;
   flags: Flags | null;
   playerCarIdx: number | null;
+  /**
+   * iRacing member id of the person running the sim (DriverUserID). In a team event it stays the
+   * same while a teammate drives the player's car. Absent or null elsewhere.
+   */
+  playerUserId?: number | null;
   /** Car the camera is on (equals playerCarIdx unless spectating). */
   focusCarIdx: number | null;
   cars: Car[];

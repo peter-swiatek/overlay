@@ -67,6 +67,11 @@ interface ClassAcc {
  * files; this class only keeps the history they need (pit and stint state, the start grid and the
  * finishing order).
  */
+/** Team drivers are told apart by member id where the sim gives one, else by name. */
+function driverKey(id: number | null, name: string): string {
+  return id !== null ? `id:${id}` : `name:${name}`;
+}
+
 export class StandingsTracker {
   private pit = new Map<number, PitHistory>();
   private prevLaps = new Map<number, number>();
@@ -131,7 +136,7 @@ export class StandingsTracker {
     if (!teamRacing) return car.iRating;
     let drivers = this.teamDrivers.get(car.carIdx);
     if (!drivers) this.teamDrivers.set(car.carIdx, (drivers = new Map()));
-    const name = car.driverName ?? `#${car.carIdx}`;
+    const name = driverKey(car.driverId ?? null, car.driverName ?? `#${car.carIdx}`);
     const me = drivers.get(name) ?? { iRating: car.iRating, laps: 0 };
     me.iRating = car.iRating;
     const laps = car.lapsCompleted;
@@ -148,6 +153,24 @@ export class StandingsTracker {
       total += d.laps;
     }
     return total > 0 ? weighted / total : car.iRating;
+  }
+
+  /**
+   * The player's share of their team car's laps, 0..1; null outside team events, when the sim
+   * does not say who the player is, or before any laps are credited. iRacing splits the team's
+   * change between its drivers by this share.
+   */
+  private playerLapShare(state: SimState): number | null {
+    if (state.session.teamRacing !== true) return null;
+    const carIdx = state.playerCarIdx;
+    const userId = state.playerUserId ?? null;
+    if (carIdx === null || userId === null) return null;
+    const drivers = this.teamDrivers.get(carIdx);
+    if (!drivers) return null;
+    let total = 0;
+    for (const d of drivers.values()) total += d.laps;
+    if (total <= 0) return null;
+    return (drivers.get(driverKey(userId, ""))?.laps ?? 0) / total;
   }
 
   /** New sector starts forget every car's sector log. */
@@ -553,6 +576,12 @@ export class StandingsTracker {
           order.map((c, i) => ({ carIdx: c.carIdx, iRating: c.iRating, position: i + 1 })),
         );
         for (const e of entries) e.iRatingChange = changes.get(e.carIdx) ?? e.iRatingChange;
+      }
+      // In a team event the player's own row shows their lap-share part of the team's change.
+      const share = this.playerLapShare(state);
+      const mine = entries.find((e) => e.carIdx === state.playerCarIdx);
+      if (share !== null && mine !== undefined && mine.iRatingChange !== null) {
+        mine.iRatingChange = Math.round(mine.iRatingChange * share) + 0;
       }
     }
 

@@ -97,6 +97,7 @@ export class IracingAdapter {
     state.tickTimeS = r.number("SessionTime");
     state.playerCarIdx = validIndex(r.number("PlayerCarIdx"));
     state.focusCarIdx = validIndex(r.number("CamCarIdx"));
+    state.playerUserId = info?.driverUserId ?? null;
     fillSession(state, r, info);
     state.conditions = {
       ...state.conditions,
@@ -258,6 +259,7 @@ function buildCar(
     car.license = driver.license;
     car.isPaceCar = driver.isPaceCar;
     car.teamName = driver.teamName;
+    car.driverId = driver.userId ?? null;
     car.make = iracingCarMake(driver.carPath ?? null, driver.carName);
     car.carPath = driver.carPath ?? null;
     car.nationality = nationalityCode(driver.flairName ?? null);
