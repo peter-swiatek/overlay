@@ -142,4 +142,31 @@ describe("preload API", () => {
     expect(channels).toContain(IPC.hotkeysButtonCaptured);
     expect(channels).toContain(IPC.leaderboardClassChanged);
   });
+
+  it("wires the streaming calls to their channels", async () => {
+    const api = await loadApi();
+    await api.streaming.get();
+    await api.streaming.setEnabled(true);
+    await api.streaming.setPort(8080);
+    await api.streaming.setAllowLan(true);
+    await api.streaming.addScene();
+    await api.streaming.renameScene("stream", "Main");
+    await api.streaming.removeScene("scene-2");
+    await api.streaming.setSceneSize("stream", 1280, 720);
+    await api.streaming.setSceneFollow("stream", true);
+    await api.streaming.setSceneItems("stream", []);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingGet);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingSetEnabled, true);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingSetPort, 8080);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingSetAllowLan, true);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingAddScene);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingRenameScene, "stream", "Main");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingRemoveScene, "scene-2");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingSetSceneSize, "stream", 1280, 720);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingSetSceneFollow, "stream", true);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.streamingSetSceneItems, "stream", []);
+    api.streaming.onChanged(() => undefined);
+    const channels = ipc.on.mock.calls.map((call) => (call as unknown[])[0]);
+    expect(channels).toContain(IPC.streamingChanged);
+  });
 });

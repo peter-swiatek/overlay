@@ -1,0 +1,339 @@
+/* Streaming (OBS) page */
+.st-page {
+  max-width: 980px;
+}
+.st-intro {
+  max-width: 760px;
+  margin: 0 0 14px;
+}
+.st-server {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+}
+.st-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.st-input {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+}
+.st-port {
+  width: 76px;
+}
+.st-size {
+  width: 70px;
+}
+.st-name {
+  width: 14em;
+}
+.st-status[data-tone="ok"] {
+  color: var(--ok);
+}
+.st-status[data-tone="error"] {
+  color: var(--err);
+}
+.st-status[data-tone="idle"] {
+  color: var(--muted);
+}
+.st-error {
+  color: var(--err);
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.st-lan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.st-section {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 22px 0 8px;
+}
+.st-spacer {
+  flex: 1;
+}
+
+/* A link and its Copy button */
+.st-url-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.st-url {
+  font:
+    13px Consolas,
+    ui-monospace,
+    monospace;
+  color: inherit;
+  background: color-mix(in srgb, var(--bg) 70%, var(--panel));
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  width: 30em;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+}
+
+/* Scene card */
+.st-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 20px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.st-card-body {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.st-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.st-size-label {
+  margin: 0;
+}
+.st-card-help {
+  margin: 8px 0 10px;
+}
+.st-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+.st-size-fields {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.st-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.st-link {
+  font: inherit;
+  font-size: 13px;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.st-danger {
+  color: var(--err);
+}
+
+/* Scaled scene canvas: a checkerboard stands for the transparent background. */
+.st-canvas {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: repeating-conic-gradient(
+      rgba(128, 128, 128, 0.16) 0 25%,
+      rgba(128, 128, 128, 0.04) 0 50%
+    )
+    0 0 / 16px 16px;
+}
+.st-canvas-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.st-box {
+  position: absolute;
+  box-sizing: border-box;
+  background: rgba(31, 38, 51, 0.92);
+  color: #fff;
+  border-radius: 2px;
+  font-size: 11px;
+  overflow: hidden;
+}
+.st-box-title {
+  display: block;
+  padding: 3px 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-box-preview {
+  font-size: 9px;
+}
+
+/* Scene editor */
+.st-editor {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.st-editor-bar,
+.st-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.st-editor-bar {
+  margin-bottom: 10px;
+}
+.st-editor-bar .muted,
+.st-editor-actions .muted {
+  margin: 0;
+}
+.st-editor-actions {
+  margin-top: 10px;
+}
+.st-canvas-edit {
+  touch-action: none;
+  user-select: none;
+}
+.st-canvas-edit .st-box {
+  cursor: move;
+  overflow: visible;
+}
+.st-box[data-selected="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  z-index: 1;
+}
+.st-box-size {
+  position: absolute;
+  left: 5px;
+  bottom: 3px;
+  font-size: 10px;
+  opacity: 0.8;
+}
+.st-box-remove {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  font:
+    14px/1 system-ui,
+    sans-serif;
+  color: #fff;
+  background: rgba(214, 69, 69, 0.9);
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.st-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border: 1px solid #fff;
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+.st-handle[data-handle="n"],
+.st-handle[data-handle="s"] {
+  left: calc(50% - 5px);
+  cursor: ns-resize;
+}
+.st-handle[data-handle="e"],
+.st-handle[data-handle="w"] {
+  top: calc(50% - 5px);
+  cursor: ew-resize;
+}
+.st-handle[data-handle="n"],
+.st-handle[data-handle="ne"],
+.st-handle[data-handle="nw"] {
+  top: -5px;
+}
+.st-handle[data-handle="s"],
+.st-handle[data-handle="se"],
+.st-handle[data-handle="sw"] {
+  bottom: -5px;
+}
+.st-handle[data-handle="e"],
+.st-handle[data-handle="ne"],
+.st-handle[data-handle="se"] {
+  right: -5px;
+}
+.st-handle[data-handle="w"],
+.st-handle[data-handle="nw"],
+.st-handle[data-handle="sw"] {
+  left: -5px;
+}
+.st-handle[data-handle="ne"],
+.st-handle[data-handle="sw"] {
+  cursor: nesw-resize;
+}
+.st-handle[data-handle="nw"],
+.st-handle[data-handle="se"] {
+  cursor: nwse-resize;
+}
+
+/* Single overlays */
+.st-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.st-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.st-col-name {
+  width: 30%;
+}
+.st-col-size {
+  width: 7em;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.st-table-foot .muted {
+  margin: 0;
+}
+.st-note {
+  font-size: 13px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 14px 0 0;
+}

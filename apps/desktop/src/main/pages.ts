@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { app, type BrowserWindow } from "electron";
 
-const rendererDir = join(import.meta.dirname, "../renderer");
+/** The built renderer pages and their shared assets. */
+export const rendererDir = join(import.meta.dirname, "../renderer");
 
 /** Absolute path of the sandboxed preload (emitted as CommonJS). */
 export const preloadPath = join(import.meta.dirname, "../preload/index.cjs");

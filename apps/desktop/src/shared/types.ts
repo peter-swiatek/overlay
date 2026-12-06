@@ -23,6 +23,7 @@ import type {
 } from "./hotkeys-types";
 import type { LayoutMatch, LayoutsState } from "./layout-types";
 import type { PerfCheckOutcome, PerfProgress } from "./perf-types";
+import type { ScenePlacement, StreamingView } from "./streaming-types";
 import type { TelemetryEvent, TelemetrySourceChoice, TelemetrySourceView } from "./telemetry-types";
 
 export type { TableMetrics };
@@ -238,6 +239,23 @@ export const IPC = {
   leaderboardClassGet: "leaderboard:class-get",
   /** Main to the Leaderboard windows: carries the new class step. */
   leaderboardClassChanged: "leaderboard:class-changed",
+  /** Main window only: returns `StreamingView`. */
+  streamingGet: "streaming:get",
+  streamingSetEnabled: "streaming:set-enabled",
+  streamingSetPort: "streaming:set-port",
+  streamingSetAllowLan: "streaming:set-allow-lan",
+  /** Main window only: adds a scene; returns `StreamingView`. */
+  streamingAddScene: "streaming:add-scene",
+  streamingRenameScene: "streaming:rename-scene",
+  streamingRemoveScene: "streaming:remove-scene",
+  /** Main window only: (scene id, width, height). */
+  streamingSetSceneSize: "streaming:set-scene-size",
+  /** Main window only: (scene id, on) follows the in-sim layout. */
+  streamingSetSceneFollow: "streaming:set-scene-follow",
+  /** Main window only: (scene id, `ScenePlacement[]`) from the scene editor. */
+  streamingSetSceneItems: "streaming:set-scene-items",
+  /** Main to the main window: carries the new `StreamingView`. */
+  streamingChanged: "streaming:changed",
 } as const;
 
 /** The whole surface exposed to renderers through contextBridge. */
@@ -383,6 +401,20 @@ export interface OverlayApi {
   leaderboardClass: {
     get(): Promise<number>;
     onChanged(callback: (step: number) => void): () => void;
+  };
+  /** Main window only: the Streaming (OBS browser sources) page. Each call returns the new view. */
+  streaming: {
+    get(): Promise<StreamingView>;
+    setEnabled(on: boolean): Promise<StreamingView>;
+    setPort(port: number): Promise<StreamingView>;
+    setAllowLan(on: boolean): Promise<StreamingView>;
+    addScene(): Promise<StreamingView>;
+    renameScene(id: string, name: string): Promise<StreamingView>;
+    removeScene(id: string): Promise<StreamingView>;
+    setSceneSize(id: string, width: number, height: number): Promise<StreamingView>;
+    setSceneFollow(id: string, on: boolean): Promise<StreamingView>;
+    setSceneItems(id: string, items: ScenePlacement[]): Promise<StreamingView>;
+    onChanged(callback: (view: StreamingView) => void): () => void;
   };
   restartApp(): Promise<void>;
   /** Main window only: quits the app. */

@@ -1,4 +1,5 @@
 import { LOGOS_DIR, LogoOverrides, registerLogoIpc, showsMakeColumn } from "./logo-overrides";
+import { hostname, networkInterfaces } from "node:os";
 import { join } from "node:path";
 import {
   BrowserWindow,
@@ -28,6 +29,7 @@ import { registerDeveloperIpc } from "./ipc/developer";
 import { registerDisplayIpc } from "./ipc/display";
 import { registerHotkeysIpc } from "./ipc/hotkeys";
 import { registerLayoutIpc } from "./ipc/layouts";
+import { registerStreamingIpc } from "./ipc/streaming";
 import { registerUpdateIpc, updateViewOf } from "./ipc/updates";
 import { overlaySizes, registerOverlayIpc } from "./ipc/overlays";
 import { registerTelemetryIpc, sourceViewOf } from "./ipc/telemetry";
@@ -50,7 +52,7 @@ import {
 } from "./main-window";
 import { OverlayManager } from "./overlays";
 import { OverlaySettingsStore } from "./overlay-settings-store";
-import { loadPage, preloadPath } from "./pages";
+import { loadPage, preloadPath, rendererDir } from "./pages";
 import {
   SettingsStore,
   buildCommandLineSwitches,
@@ -61,6 +63,11 @@ import { recorderForkArgs } from "../recorder/args";
 import { TelemetryManager } from "./telemetry-manager";
 import { TelemetrySettingsStore } from "./telemetry-settings";
 import { ThemeStore } from "./theme-store";
+import { StreamingService } from "./streaming";
+import { lanAddresses } from "./streaming-net";
+import { StreamingServer } from "./streaming-server";
+import { StreamingStore } from "./streaming-store";
+import { TelemetryTap, type TapPort } from "./streaming-tap";
 import { AppTray } from "./tray";
 import { UpdateSettingsStore } from "./update-settings";
 import { ChannelConnection, chatServerUrl, openWebSocket } from "./twitch-chat/connection";
@@ -117,6 +124,9 @@ let hotkeysStore: HotkeysStore | undefined;
 const gamepadWindow = new GamepadWindow();
 /** How far the "Cycle Leaderboard class" hotkey has stepped (runtime only; see classFilterAt). */
 let leaderboardClassStep = 0;
+let streaming: StreamingService | undefined;
+/** Stands in for a window in the telemetry manager: the browser sources' own subscription. */
+const STREAM_TAP_KEY = {};
 
 /** Advances the Leaderboard class cycle and tells every Leaderboard window. */
 function cycleLeaderboardClass(): void {
@@ -125,6 +135,7 @@ function cycleLeaderboardClass(): void {
     if (parseInstanceId(id)?.overlayId !== LEADERBOARD_ID || win.isDestroyed()) continue;
     win.webContents.send(IPC.leaderboardClassChanged, leaderboardClassStep);
   }
+  streaming?.onLeaderboardClassStep(leaderboardClassStep);
 }
 
 /** The open Twitch Chat overlay windows and the channel each one's stored settings name. */
@@ -421,6 +432,7 @@ if (!app.requestSingleInstanceLock()) {
       },
       onLayoutSaved: () => {
         if (overlays) sendToMain(IPC.overlaysSizesChanged, overlaySizes(overlays.getLayout()));
+        streaming?.onLayoutChanged();
       },
       isDeveloperEnabled: () => appSettingsStore.load().developer.enabled,
       isCombinedLicencePill: () => appSettingsStore.load().appearance.combinedLicencePill,
@@ -446,7 +458,10 @@ if (!app.requestSingleInstanceLock()) {
       store: layouts,
       overlays: manager,
       settings: instanceSettings,
-      onStateChange: (state) => sendToMain(IPC.layoutsChanged, state),
+      onStateChange: (state) => {
+        sendToMain(IPC.layoutsChanged, state);
+        streaming?.onLayoutChanged();
+      },
     });
     switcher.start();
     layoutSwitcher = switcher;
@@ -479,6 +494,62 @@ if (!app.requestSingleInstanceLock()) {
     manager.onShouldRaise = () => keeper.requestRaise();
     void keeper.start();
 
+    // OBS browser sources: a read-only HTTP server, off until the Streaming page turns it on.
+    const tap = new TelemetryTap({
+      subscribe: (rateHz) => telemetry?.subscribe(STREAM_TAP_KEY, rateHz),
+      unsubscribe: () => telemetry?.forgetWindow(STREAM_TAP_KEY),
+      onFrame: (frame) => streaming?.onFrame(frame),
+      setTimer: (fn, ms) => {
+        const timer = setTimeout(fn, ms);
+        return () => clearTimeout(timer);
+      },
+    });
+    const streamingStore = new StreamingStore(join(userData, "streaming.json"));
+    const streamingServer = new StreamingServer({
+      rendererDir,
+      allowedHosts: () => streaming?.allowedHosts() ?? [],
+      exists: (target) => streaming?.exists(target) ?? false,
+      openStream: (target, res) => streaming?.openStream(target, res) ?? false,
+      trackOutline: (key) => streaming?.trackOutline(key) ?? Promise.resolve(null),
+    });
+    const streamingService = new StreamingService(streamingServer, {
+      store: streamingStore,
+      manifests: OVERLAY_MANIFESTS,
+      overlaySettings: instanceSettings,
+      appSettings: () => appSettingsStore.load(),
+      theme: () => themes.getApplied(),
+      logos: () => logos.get(),
+      leaderboardClassStep: () => leaderboardClassStep,
+      layout: () => manager.getLayout(),
+      primaryDisplay: () => screen.getPrimaryDisplay().bounds,
+      lanAddresses: () => lanAddresses(networkInterfaces()),
+      hostNames: () => {
+        const name = hostname();
+        return name ? [name, `${name}.local`] : [];
+      },
+      tap,
+      onViewChange: (view) => sendToMain(IPC.streamingChanged, view),
+      setTimer: (fn, ms) => {
+        const timer = setTimeout(fn, ms);
+        return () => clearTimeout(timer);
+      },
+      setRepeating: (fn, ms) => {
+        const timer = setInterval(fn, ms);
+        return () => clearInterval(timer);
+      },
+    });
+    streaming = streamingService;
+    registerStreamingIpc(ctx, streamingStore, () => streamingService.view());
+    appSettingsStore.onChange((next) => streamingService.onAppSettings(next));
+    themes.onChange((active) => streamingService.onTheme(active));
+    logos.onChange((next) => streamingService.onLogos(next));
+    instanceSettings.onChange((id, s) => streamingService.onOverlaySettings(id, s));
+    instanceSettings.onRemove((id) => {
+      streamingStore.forgetInstance(id);
+      streamingService.onOverlayRemoved(id);
+    });
+    streamingService.start();
+
     const telemetryStore = new TelemetrySettingsStore(join(userData, "telemetry-settings.json"));
     telemetry = new TelemetryManager(telemetryStore, {
       fork: () =>
@@ -494,6 +565,10 @@ if (!app.requestSingleInstanceLock()) {
         ),
       createChannel: () => new MessageChannelMain(),
       postPortToRenderer: (sender, port) => {
+        if (sender === STREAM_TAP_KEY) {
+          tap.attach(port as TapPort);
+          return;
+        }
         const contents = sender as WebContents;
         if (!contents.isDestroyed()) {
           contents.postMessage(IPC.telemetryPort, null, [port as Electron.MessagePortMain]);
@@ -654,6 +729,7 @@ if (!app.requestSingleInstanceLock()) {
     hotkeys?.dispose();
     globalShortcut.unregisterAll();
     gamepadWindow.close();
+    void streaming?.dispose();
     zorder?.dispose();
     twitchChat?.stopAll();
     overlays?.flushSave();

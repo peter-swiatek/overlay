@@ -149,6 +149,20 @@ const api: OverlayApi = {
     get: () => ipcRenderer.invoke(IPC.leaderboardClassGet),
     onChanged: (callback) => subscribe(IPC.leaderboardClassChanged, callback),
   },
+  streaming: {
+    get: () => ipcRenderer.invoke(IPC.streamingGet),
+    setEnabled: (on) => ipcRenderer.invoke(IPC.streamingSetEnabled, on),
+    setPort: (port) => ipcRenderer.invoke(IPC.streamingSetPort, port),
+    setAllowLan: (on) => ipcRenderer.invoke(IPC.streamingSetAllowLan, on),
+    addScene: () => ipcRenderer.invoke(IPC.streamingAddScene),
+    renameScene: (id, name) => ipcRenderer.invoke(IPC.streamingRenameScene, id, name),
+    removeScene: (id) => ipcRenderer.invoke(IPC.streamingRemoveScene, id),
+    setSceneSize: (id, width, height) =>
+      ipcRenderer.invoke(IPC.streamingSetSceneSize, id, width, height),
+    setSceneFollow: (id, on) => ipcRenderer.invoke(IPC.streamingSetSceneFollow, id, on),
+    setSceneItems: (id, items) => ipcRenderer.invoke(IPC.streamingSetSceneItems, id, items),
+    onChanged: (callback) => subscribe(IPC.streamingChanged, callback),
+  },
   restartApp: () => ipcRenderer.invoke(IPC.appRestart),
   quit: () => ipcRenderer.invoke(IPC.appQuit),
 };

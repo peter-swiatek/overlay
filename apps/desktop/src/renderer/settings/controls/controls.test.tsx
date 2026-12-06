@@ -157,6 +157,7 @@ describe("settings controls", () => {
       "overlays",
       "layouts",
       "appearance",
+      "streaming",
       "general",
       "hotkeys",
       "performance",

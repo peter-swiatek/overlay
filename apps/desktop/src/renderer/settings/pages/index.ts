@@ -7,11 +7,13 @@ import { HotkeysPage } from "./HotkeysPage";
 import { LayoutsPage } from "./LayoutsPage";
 import { OverlaysPage } from "./OverlaysPage";
 import { PerformancePage } from "./PerformancePage";
+import { StreamingPage } from "./StreamingPage";
 
 export type SettingsPageId =
   | "overlays"
   | "layouts"
   | "appearance"
+  | "streaming"
   | "general"
   | "hotkeys"
   | "performance"
@@ -21,6 +23,8 @@ export type SettingsPageId =
 export interface SettingsPage {
   id: SettingsPageId;
   label: string;
+  /** The heading above the page, when it differs from the rail label. */
+  title?: string;
   Component: ComponentType;
   devOnly?: boolean;
   /** Rail group: "main" pages sit at the top, "settings" pages under the Settings heading. */
@@ -31,6 +35,13 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "overlays", label: "Overlays", Component: OverlaysPage, group: "main" },
   { id: "layouts", label: "Layouts", Component: LayoutsPage, group: "main" },
   { id: "appearance", label: "Appearance", Component: AppearancePage, group: "main" },
+  {
+    id: "streaming",
+    label: "Streaming",
+    title: "Streaming (OBS)",
+    Component: StreamingPage,
+    group: "main",
+  },
   { id: "general", label: "General", Component: GeneralPage, group: "settings" },
   { id: "hotkeys", label: "Hotkeys", Component: HotkeysPage, group: "settings" },
   { id: "performance", label: "Performance", Component: PerformancePage, group: "settings" },
