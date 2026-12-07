@@ -32,6 +32,7 @@ import type { LayoutMatch, LayoutsState } from "./layout-types";
 import type { MqttGroupSettings, MqttGroupId, MqttTestResult, MqttView } from "./mqtt-types";
 import type { PerfCheckOutcome, PerfProgress } from "./perf-types";
 import type { ScenePlacement, StreamingView } from "./streaming-types";
+import type { EngineerMessage } from "@overlay/overlays/engineer";
 import type { TelemetryEvent, TelemetrySourceChoice, TelemetrySourceView } from "./telemetry-types";
 
 export type { TableMetrics };
@@ -256,6 +257,12 @@ export const IPC = {
   streamingSetEnabled: "streaming:set-enabled",
   streamingSetPort: "streaming:set-port",
   streamingSetAllowLan: "streaming:set-allow-lan",
+  /** Main window only: the Engineer page's messages to the driver on or off. */
+  streamingSetEngineerMessages: "streaming:set-engineer-messages",
+  /** Overlay windows: the engineer's message showing now (`EngineerMessage | null`). */
+  engineerMessageGet: "engineer:message-get",
+  /** Main to overlay windows: the message showing now changed. */
+  engineerMessageChanged: "engineer:message-changed",
   /** Main window only: adds a scene; returns `StreamingView`. */
   streamingAddScene: "streaming:add-scene",
   streamingRenameScene: "streaming:rename-scene",
@@ -449,6 +456,11 @@ export interface OverlayApi {
     reportButton(deviceId: string, button: number): void;
     reportDevices(deviceIds: string[]): void;
   };
+  /** Overlay windows: the race engineer's message showing now (the Engineer message overlay). */
+  engineerMessage: {
+    get(): Promise<EngineerMessage | null>;
+    onChanged(callback: (message: EngineerMessage | null) => void): () => void;
+  };
   /** Leaderboard overlay windows: the class step of the "Cycle Leaderboard class" hotkey. */
   leaderboardClass: {
     get(): Promise<number>;
@@ -460,6 +472,7 @@ export interface OverlayApi {
     setEnabled(on: boolean): Promise<StreamingView>;
     setPort(port: number): Promise<StreamingView>;
     setAllowLan(on: boolean): Promise<StreamingView>;
+    setEngineerMessages(on: boolean): Promise<StreamingView>;
     addScene(): Promise<StreamingView>;
     renameScene(id: string, name: string): Promise<StreamingView>;
     removeScene(id: string): Promise<StreamingView>;

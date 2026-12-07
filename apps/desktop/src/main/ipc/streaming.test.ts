@@ -17,11 +17,13 @@ function setup() {
     lanAddresses: [],
     overlays: [],
     previews: {},
+    engineerOverlayOn: true,
   };
   const store = {
     setEnabled: vi.fn(),
     setPort: vi.fn(),
     setAllowLan: vi.fn(),
+    setEngineerMessages: vi.fn(),
     addScene: vi.fn(),
     renameScene: vi.fn(),
     removeScene: vi.fn(),
@@ -49,6 +51,7 @@ describe("streaming handlers", () => {
     handlers[IPC.streamingSetEnabled]!(mainSender, true);
     handlers[IPC.streamingSetPort]!(mainSender, 8080);
     handlers[IPC.streamingSetAllowLan]!(mainSender, true);
+    handlers[IPC.streamingSetEngineerMessages]!(mainSender, false);
     handlers[IPC.streamingAddScene]!(mainSender);
     handlers[IPC.streamingRenameScene]!(mainSender, "stream", "Main");
     handlers[IPC.streamingRemoveScene]!(mainSender, "scene-2");
@@ -58,6 +61,7 @@ describe("streaming handlers", () => {
     expect(store.setEnabled).toHaveBeenCalledWith(true);
     expect(store.setPort).toHaveBeenCalledWith(8080);
     expect(store.setAllowLan).toHaveBeenCalledWith(true);
+    expect(store.setEngineerMessages).toHaveBeenCalledWith(false);
     expect(store.addScene).toHaveBeenCalled();
     expect(store.renameScene).toHaveBeenCalledWith("stream", "Main");
     expect(store.removeScene).toHaveBeenCalledWith("scene-2");

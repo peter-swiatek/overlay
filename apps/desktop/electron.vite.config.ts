@@ -49,6 +49,8 @@ export default defineConfig({
           settings: resolve("src/renderer/settings/index.html"),
           overlay: resolve("src/renderer/overlay/index.html"),
           gamepad: resolve("src/renderer/gamepad/index.html"),
+          // Served only by the local HTTP server (Streaming page), never in an app window.
+          engineer: resolve("src/renderer/engineer/index.html"),
         },
       },
     },

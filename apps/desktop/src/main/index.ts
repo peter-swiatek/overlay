@@ -17,6 +17,8 @@ import { parseInstanceId } from "@overlay/overlays/instances";
 import { OVERLAY_MANIFESTS } from "@overlay/overlays/manifests";
 import { TWITCH_CHAT_OVERLAY_ID, twitchChatOptions } from "@overlay/overlays/twitch-chat";
 import { WEBVIEW_OVERLAY_ID } from "@overlay/overlays/webview";
+import { ENGINEER_MESSAGE_OVERLAY_ID, type EngineerMessage } from "@overlay/overlays/engineer";
+import { displayPrefsOf } from "../shared/app-settings-types";
 import { BUILD_INFO } from "../shared/build-info";
 import { IPC } from "../shared/types";
 import { AppSettingsStore } from "./app-settings";
@@ -71,6 +73,9 @@ import { ThemeStore } from "./theme-store";
 import { createMqttClient, newClientId } from "./mqtt-connection";
 import { MqttService } from "./mqtt-service";
 import { MqttStore } from "./mqtt-store";
+import { EngineerFeed } from "./engineer-feed";
+import { EngineerMessageGate, newEngineerToken } from "./engineer-gate";
+import { EngineerMessageQueue } from "./engineer-queue";
 import { StreamingService } from "./streaming";
 import { lanAddresses } from "./streaming-net";
 import { StreamingServer } from "./streaming-server";
@@ -138,6 +143,19 @@ const STREAM_TAP_KEY = {};
 let mqtt: MqttService | undefined;
 /** The MQTT publisher's own telemetry subscription, like STREAM_TAP_KEY. */
 const MQTT_TAP_KEY = {};
+/** The race engineer's messages to the driver (Engineer page), shown by the Engineer message overlay. */
+const engineerQueue = new EngineerMessageQueue({
+  setTimer: (fn, ms) => {
+    const timer = setTimeout(fn, ms);
+    return () => clearTimeout(timer);
+  },
+  onChange: (message) => {
+    broadcast(IPC.engineerMessageChanged, message);
+    streaming?.onEngineerMessage(message);
+  },
+});
+/** Changes every run: the served Engineer page carries it, and only it may send messages. */
+const engineerToken = newEngineerToken();
 /** The Driver tags page's subscription (the drivers of the current session). */
 const TAGS_TAP_KEY = {};
 /** Rate of that subscription: the driver list barely changes. */
@@ -276,6 +294,10 @@ function registerIpc(): void {
   ipcMain.handle(IPC.leaderboardClassGet, (event) => {
     if (!fromOverlay(event.sender)) deny(IPC.leaderboardClassGet);
     return leaderboardClassStep;
+  });
+  ipcMain.handle(IPC.engineerMessageGet, (event): EngineerMessage | null => {
+    if (!fromOverlay(event.sender)) deny(IPC.engineerMessageGet);
+    return engineerQueue.current;
   });
   ipcMain.handle(IPC.getEditMode, (event) => {
     if (!fromOverlay(event.sender)) deny(IPC.getEditMode);
@@ -552,7 +574,35 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     const streamingStore = new StreamingStore(join(userData, "streaming.json"));
+    // The Engineer page: a compact snapshot stream and the one write, a message to the driver.
+    const engineerFeed = new EngineerFeed({
+      now: () => Date.now(),
+      options: () => {
+        const app = appSettingsStore.load();
+        const margin = instanceSettings.get("fuel")?.options["safety-margin"];
+        return {
+          prefs: displayPrefsOf(app),
+          livePositions: app.performance.livePositions,
+          safetyMarginLaps: typeof margin === "number" ? margin : 1,
+          messages: {
+            enabled: streamingStore.load().engineerMessages,
+            overlayOn: instanceSettings.get(ENGINEER_MESSAGE_OVERLAY_ID)?.enabled === true,
+          },
+        };
+      },
+    });
+    const engineerGate = new EngineerMessageGate({
+      token: engineerToken,
+      now: () => Date.now(),
+      enabled: () => streamingStore.load().engineerMessages,
+      deliver: (text) => engineerQueue.push(text) !== null,
+    });
     const streamingServer = new StreamingServer({
+      engineer: {
+        token: () => engineerToken,
+        openStream: (res) => engineerFeed.open(res),
+        message: (req) => engineerGate.handle(req),
+      },
       rendererDir,
       allowedHosts: () => streaming?.allowedHosts() ?? [],
       exists: (target) => streaming?.exists(target) ?? false,
@@ -576,6 +626,8 @@ if (!app.requestSingleInstanceLock()) {
         return name ? [name, `${name}.local`] : [];
       },
       tap,
+      engineer: engineerFeed,
+      engineerMessage: () => engineerQueue.current,
       onViewChange: (view) => sendToMain(IPC.streamingChanged, view),
       setTimer: (fn, ms) => {
         const timer = setTimeout(fn, ms);
@@ -824,6 +876,7 @@ if (!app.requestSingleInstanceLock()) {
     globalShortcut.unregisterAll();
     gamepadWindow.close();
     void streaming?.dispose();
+    engineerQueue.clear();
     void mqtt?.dispose();
     zorder?.dispose();
     twitchChat?.stopAll();

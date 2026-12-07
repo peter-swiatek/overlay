@@ -22,6 +22,7 @@ import { useMakeLogos } from "./useMakeLogos";
 import { useDriverTags } from "./useDriverTags";
 import { useTwitchChat } from "./useTwitchChat";
 import { useLeaderboardClassStep } from "./useLeaderboardClassStep";
+import { useEngineerMessage } from "./useEngineerMessage";
 
 const LEADERBOARD_ID = "leaderboard";
 
@@ -61,6 +62,7 @@ function runtimeOf(
     reportPageRect,
     useTwitchChat,
     leaderboardClassStep,
+    useEngineerMessage,
   };
 }
 

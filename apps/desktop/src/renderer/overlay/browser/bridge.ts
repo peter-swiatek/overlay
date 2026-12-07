@@ -1,5 +1,6 @@
 import type { OverlayInstanceSettings } from "@overlay/overlays/contract";
 import { EMPTY_DRIVER_TAG_MAP, type DriverTagMap } from "@overlay/overlays/driver-tags";
+import type { EngineerMessage } from "@overlay/overlays/engineer";
 import type { TelemetryFrame } from "@overlay/sim-core/types";
 import type { ActiveTheme } from "@overlay/theme/types";
 import type { AppSettings } from "../../../shared/app-settings-types";
@@ -63,6 +64,10 @@ function isDriverTagMap(value: unknown): value is DriverTagMap {
   );
 }
 
+function isEngineerMessage(value: unknown): value is EngineerMessage {
+  return isRecord(value) && typeof value["id"] === "number" && typeof value["text"] === "string";
+}
+
 /** Holds what the stream has said so far and answers the overlay page's reads from it. */
 export class BrowserBridge {
   private snapshot: StreamSnapshot | null = null;
@@ -78,6 +83,7 @@ export class BrowserBridge {
   private readonly classStepChanged = new Emitter<[number]>();
   private readonly sceneChanged = new Emitter<[ResolvedScene | null]>();
   private readonly frames = new Emitter<[TelemetryFrame]>();
+  private readonly engineerMessageChanged = new Emitter<[EngineerMessage | null]>();
 
   constructor(private readonly env: BridgeEnv) {
     this.ready = new Promise((resolve) => {
@@ -158,6 +164,13 @@ export class BrowserBridge {
           this.classStepChanged.emit(data["step"]);
         }
         return;
+      case "engineer-message":
+        if (isRecord(data)) {
+          const message = isEngineerMessage(data["message"]) ? data["message"] : null;
+          s.engineerMessage = message;
+          this.engineerMessageChanged.emit(message);
+        }
+        return;
       case "scene":
         if (isRecord(data) && isRecord(data["scene"])) {
           this.mergeOverlays(data["overlays"]);
@@ -178,6 +191,7 @@ export class BrowserBridge {
     if (!isRecord(next.logos)) next.logos = {};
     if (!isDriverTagMap(next.driverTags)) next.driverTags = EMPTY_DRIVER_TAG_MAP;
     if (typeof next.leaderboardClassStep !== "number") next.leaderboardClassStep = 0;
+    if (!isEngineerMessage(next.engineerMessage)) next.engineerMessage = null;
     const previous = this.snapshot;
     this.snapshot = next;
     if (previous === null) {
@@ -194,6 +208,7 @@ export class BrowserBridge {
       this.overlayChanged.emit(id, settings);
     }
     this.classStepChanged.emit(next.leaderboardClassStep);
+    this.engineerMessageChanged.emit(next.engineerMessage ?? null);
     this.sceneChanged.emit(next.scene ?? null);
   }
 
@@ -318,6 +333,10 @@ export class BrowserBridge {
         onButtonCaptured: noSubscription,
       },
       gamepad: { reportButton: noop, reportDevices: noop },
+      engineerMessage: {
+        get: () => this.read((s) => s.engineerMessage ?? null),
+        onChanged: (cb) => this.engineerMessageChanged.on(cb),
+      },
       leaderboardClass: {
         get: () => this.read((s) => s.leaderboardClassStep),
         onChanged: (cb) => this.classStepChanged.on(cb),
@@ -327,6 +346,7 @@ export class BrowserBridge {
         setEnabled: unavailable,
         setPort: unavailable,
         setAllowLan: unavailable,
+        setEngineerMessages: unavailable,
         addScene: unavailable,
         renameScene: unavailable,
         removeScene: unavailable,

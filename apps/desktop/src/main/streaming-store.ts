@@ -133,6 +133,10 @@ export function sanitizeStreaming(raw: unknown): StreamingConfig {
     port: isValidPort(raw["port"]) ? raw["port"] : defaults.port,
     allowLan: typeof raw["allowLan"] === "boolean" ? raw["allowLan"] : defaults.allowLan,
     scenes: scenes.length > 0 ? scenes : defaults.scenes,
+    engineerMessages:
+      typeof raw["engineerMessages"] === "boolean"
+        ? raw["engineerMessages"]
+        : defaults.engineerMessages,
   };
 }
 
@@ -173,6 +177,12 @@ export class StreamingStore {
   setAllowLan(on: unknown): StreamingConfig {
     if (typeof on !== "boolean") return this.load();
     return this.commit({ ...this.load(), allowLan: on });
+  }
+
+  /** The Engineer page's messages to the driver. */
+  setEngineerMessages(on: unknown): StreamingConfig {
+    if (typeof on !== "boolean") return this.load();
+    return this.commit({ ...this.load(), engineerMessages: on });
   }
 
   /** Adds an empty 1920x1080 scene; returns its id (undefined at MAX_SCENES). */

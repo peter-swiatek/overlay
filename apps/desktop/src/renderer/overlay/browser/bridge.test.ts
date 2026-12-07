@@ -102,6 +102,19 @@ describe("BrowserBridge", () => {
     await expect(api.driverTags.get()).rejects.toThrow();
   });
 
+  it("follows the engineer's message", async () => {
+    const { bridge, api } = setup();
+    bridge.handle("snapshot", snapshot({ engineerMessage: { id: 2, text: "Push" } }));
+    expect(await api.engineerMessage.get()).toEqual({ id: 2, text: "Push" });
+    const seen = vi.fn();
+    api.engineerMessage.onChanged(seen);
+    bridge.handle("engineer-message", JSON.stringify({ message: { id: 3, text: "Box" } }));
+    bridge.handle("engineer-message", JSON.stringify({ message: null }));
+    bridge.handle("engineer-message", JSON.stringify({ message: { id: "x" } }));
+    expect(seen.mock.calls).toEqual([[{ id: 3, text: "Box" }], [null], [null]]);
+    expect(await api.engineerMessage.get()).toBeNull();
+  });
+
   it("drops malformed events", () => {
     const { bridge, api } = setup();
     bridge.handle("snapshot", "{nope");

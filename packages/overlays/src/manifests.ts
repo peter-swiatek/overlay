@@ -28,6 +28,7 @@ import { carStatusManifest } from "./car-status/manifest";
 import { setupCompareManifest } from "./setup-compare/manifest";
 import { webviewManifest } from "./webview/manifest";
 import { twitchChatManifest } from "./twitch-chat/manifest";
+import { engineerMessageManifest } from "./engineer-message/manifest";
 
 export const OVERLAY_MANIFESTS: readonly OverlayManifest[] = [
   relativeManifest,
@@ -59,6 +60,7 @@ export const OVERLAY_MANIFESTS: readonly OverlayManifest[] = [
   setupCompareManifest,
   webviewManifest,
   twitchChatManifest,
+  engineerMessageManifest,
 ];
 
 export function manifestById(id: string): OverlayManifest | undefined {

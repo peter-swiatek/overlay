@@ -1,0 +1,376 @@
+/* The Engineer screen: a dark dashboard for a laptop or tablet next to the driver. */
+:root {
+  --en-bg: #0f131a;
+  --en-card: #161b24;
+  --en-line: #252c38;
+  --en-row: #1a202b;
+  --en-text: #e6e9ef;
+  --en-muted: #8a93a3;
+  --en-accent: #2563eb;
+  --en-me: #1d4ed8;
+  --en-good: #34d399;
+  --en-warn: #fbbf24;
+  --en-bad: #f87171;
+  --en-blue: #60a5fa;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--en-bg);
+  color: var(--en-text);
+  font:
+    13px "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+button,
+input {
+  font: inherit;
+}
+
+.en-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  background: var(--en-card);
+  border-bottom: 1px solid var(--en-line);
+  font-size: 12px;
+  color: #9aa3b2;
+}
+.en-title {
+  color: var(--en-text);
+  font-size: 14px;
+}
+.en-watch b {
+  color: var(--en-text);
+}
+.en-pill {
+  background: #1f6f43;
+  color: #d7f5e3;
+  border-radius: 10px;
+  padding: 2px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.en-pill-wait {
+  background: #6b4e0f;
+  color: #fde9b5;
+}
+.en-pill-off {
+  background: #7f1d1d;
+  color: #fecaca;
+}
+.en-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.en-tabs button {
+  background: none;
+  border: 0;
+  color: #9aa3b2;
+  padding: 4px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.en-tabs button:hover {
+  color: var(--en-text);
+}
+.en-tabs button.on {
+  background: var(--en-accent);
+  color: #fff;
+}
+.en-spacer {
+  flex: 1;
+}
+.en-session {
+  white-space: nowrap;
+}
+
+.en-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 12px;
+  padding: 12px;
+  align-items: start;
+}
+.en-grid-two {
+  grid-template-columns: 1.4fr 1fr;
+}
+.en-grid-one {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.en-card {
+  background: var(--en-card);
+  border: 1px solid var(--en-line);
+  border-radius: 8px;
+  padding: 12px;
+  min-width: 0;
+}
+.en-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.en-card h3 {
+  margin: 0 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--en-muted);
+  font-weight: 600;
+}
+.en-card h3.en-sub {
+  margin-top: 16px;
+}
+.en-mut {
+  color: var(--en-muted);
+  font-size: 12px;
+}
+.en-note {
+  margin: 8px 0 0;
+}
+.en-none {
+  margin: 0;
+}
+.en-none b {
+  font-size: 18px;
+  margin-right: 6px;
+}
+.en-big-note {
+  margin: 0;
+  font-size: 16px;
+}
+.en-warn {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--en-warn);
+}
+
+.en-scroll {
+  overflow-x: auto;
+}
+.en-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.en-table td,
+.en-table th {
+  padding: 4px 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+.en-table .num {
+  text-align: right;
+}
+.en-table th {
+  color: var(--en-muted);
+  font-weight: 500;
+  font-size: 11px;
+}
+.en-table tbody tr:nth-child(even):not(.me) {
+  background: var(--en-row);
+}
+.en-table tr.me {
+  background: var(--en-me);
+}
+/* Lapped colours: red is lapping the watched car, blue is being lapped by it. */
+.en-table tr.lap-ahead td {
+  color: var(--en-bad);
+}
+.en-table tr.lap-behind td {
+  color: var(--en-blue);
+}
+.en-name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.en-tag {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #334155;
+  color: #cbd5e1;
+  font-size: 10px;
+}
+.en-class {
+  border-left: 3px solid var(--en-muted);
+  padding-left: 4px;
+}
+.en-best {
+  color: #c084fc;
+}
+.en-laps td {
+  border-bottom: 1px solid #222936;
+}
+.en-invalid td {
+  color: var(--en-muted);
+}
+.g {
+  color: var(--en-good);
+}
+.y {
+  color: var(--en-warn);
+}
+.r {
+  color: var(--en-bad);
+}
+
+.en-kv {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.en-kv span {
+  display: block;
+  color: var(--en-muted);
+  font-size: 11px;
+}
+.en-kv b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.en-wide .en-kv b {
+  font-size: 24px;
+}
+.en-history {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.en-history div {
+  background: var(--en-row);
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.en-history span {
+  display: block;
+  color: var(--en-muted);
+  font-size: 10px;
+}
+
+.en-tyres {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.en-tyre {
+  border-radius: 6px;
+  padding: 8px;
+  text-align: center;
+  background: var(--en-row);
+}
+.en-tyre b {
+  display: block;
+  font-size: 16px;
+}
+.en-tyre span {
+  display: block;
+}
+.en-wide .en-tyre b {
+  font-size: 24px;
+}
+
+.en-msg {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.en-msg input {
+  flex: 1;
+  min-width: 0;
+  background: var(--en-bg);
+  border: 1px solid #2b3342;
+  border-radius: 5px;
+  color: var(--en-text);
+  padding: 6px;
+}
+.en-btn {
+  background: var(--en-accent);
+  border: 0;
+  color: #fff;
+  border-radius: 5px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.en-btn:disabled,
+.en-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.en-quick {
+  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+.en-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #93c5fd;
+  cursor: pointer;
+}
+.en-log {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: 12px;
+}
+.en-log li {
+  padding: 3px 0;
+  border-top: 1px solid #222936;
+}
+.en-state {
+  font-size: 11px;
+  color: var(--en-muted);
+}
+.en-log li[data-state="sent"] .en-state {
+  color: var(--en-good);
+}
+.en-log li[data-state="failed"] .en-state {
+  color: var(--en-bad);
+}
+
+/* Tablet: two columns. */
+@media (max-width: 1100px) {
+  .en-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .en-grid-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .en-grid > .en-col-main {
+    grid-column: 1 / -1;
+  }
+}
+/* Phone: one column. */
+@media (max-width: 700px) {
+  .en-grid,
+  .en-grid-two,
+  .en-grid-one {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 8px;
+  }
+  .en-bar {
+    padding: 8px;
+  }
+  .en-session {
+    white-space: normal;
+  }
+}

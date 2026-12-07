@@ -1,7 +1,9 @@
 import { EMPTY_DRIVER_TAG_MAP, type DriverTagMap } from "@overlay/overlays/driver-tags";
 import type { ServerResponse } from "node:http";
 import type { OverlayInstanceSettings, OverlayManifest } from "@overlay/overlays/contract";
+import type { EngineerMessage } from "@overlay/overlays/engineer";
 import { instanceTitle, instancesOf, manifestForInstance } from "@overlay/overlays/instances";
+import { ENGINEER_MESSAGE_OVERLAY_ID } from "@overlay/overlays/engineer";
 import type { TelemetryFrame } from "@overlay/sim-core/types";
 import type { ActiveTheme } from "@overlay/theme/types";
 import type { AppSettings } from "../shared/app-settings-types";
@@ -16,6 +18,7 @@ import {
 } from "../shared/streaming-types";
 import type { Bounds } from "../shared/types";
 import type { Layout } from "./layout";
+import { ENGINEER_TAP_HZ, type EngineerFeed } from "./engineer-feed";
 import { StreamHub, type StreamFilter } from "./streaming-hub";
 import { allowedHostNames, bindHost, followLayoutPlacements } from "./streaming-net";
 import { ListenError, type StreamTarget } from "./streaming-server";
@@ -57,6 +60,10 @@ export interface StreamingServiceDeps {
   hostNames(): string[];
   tap: Pick<TelemetryTap, "open" | "close" | "requestOutline">;
   onViewChange(view: StreamingView): void;
+  /** The Engineer pages' snapshot streams; absent: no Engineer page. */
+  engineer?: EngineerFeed;
+  /** The engineer's message showing now, for new overlay pages. */
+  engineerMessage?(): EngineerMessage | null;
   setTimer(fn: () => void, ms: number): () => void;
   setRepeating(fn: () => void, ms: number): () => void;
 }
@@ -112,10 +119,9 @@ export class StreamingService {
     private readonly server: ServerLike,
     private readonly deps: StreamingServiceDeps,
   ) {
-    this.hub.onDemand((wanted) => {
-      if (wanted) this.deps.tap.open(this.tapRate());
-      else this.deps.tap.close();
-    });
+    // Telemetry runs while any page, overlay or Engineer, is connected.
+    this.hub.onDemand(() => this.syncTap());
+    this.deps.engineer?.hub.onDemand(() => this.syncTap());
   }
 
   /** Starts following the settings; call once. */
@@ -124,8 +130,12 @@ export class StreamingService {
       void this.reconcile();
       this.refreshScenes();
       this.pushView();
+      this.deps.engineer?.refresh();
     });
-    this.cancelPing = this.deps.setRepeating(() => this.hub.pingAll(), PING_MS);
+    this.cancelPing = this.deps.setRepeating(() => {
+      this.hub.pingAll();
+      this.deps.engineer?.hub.pingAll();
+    }, PING_MS);
     void this.reconcile();
   }
 
@@ -139,6 +149,7 @@ export class StreamingService {
       previews: Object.fromEntries(
         config.scenes.map((s) => [s.id, this.resolveScene(s.id)?.items ?? []]),
       ),
+      engineerOverlayOn: this.engineerOverlayOn(),
     };
   }
 
@@ -149,6 +160,7 @@ export class StreamingService {
     this.cancelPing?.();
     this.cancelSceneRefresh?.();
     this.hub.closeAll();
+    this.deps.engineer?.hub.closeAll();
     this.deps.tap.close();
     await this.chain;
     await this.server.stop();
@@ -175,6 +187,7 @@ export class StreamingService {
     if (want === undefined && this.applied === undefined && this.status.state === "off") return;
     const generation = ++this.generation;
     this.hub.closeAll();
+    this.deps.engineer?.hub.closeAll();
     this.applied = want;
     if (want === undefined) {
       await this.server.stop();
@@ -229,6 +242,7 @@ export class StreamingService {
       overlays: this.settingsFor(ids),
       leaderboardClassStep: this.deps.leaderboardClassStep(),
       scene,
+      engineerMessage: this.deps.engineerMessage?.() ?? null,
     };
     client.send("snapshot", JSON.stringify(snapshot));
     return true;
@@ -242,11 +256,18 @@ export class StreamingService {
 
   onFrame(frame: TelemetryFrame): void {
     if (this.hub.size > 0) this.hub.frame(JSON.stringify(frame));
+    this.deps.engineer?.onFrame(frame);
+  }
+
+  /** The engineer's message showing now changed: Engineer message overlays on pages show it. */
+  onEngineerMessage(message: EngineerMessage | null): void {
+    this.hub.toAll("engineer-message", JSON.stringify({ message }));
   }
 
   onAppSettings(settings: AppSettings): void {
     this.hub.toAll("app", JSON.stringify(settings));
-    if (this.hub.size > 0) this.deps.tap.open(this.tapRate());
+    this.syncTap();
+    this.deps.engineer?.refresh();
     // The developer switch shows or hides overlays on the page.
     this.pushView();
   }
@@ -269,6 +290,8 @@ export class StreamingService {
 
   onOverlaySettings(id: string, settings: OverlayInstanceSettings): void {
     this.hub.toInstance(id, "overlay", JSON.stringify({ id, settings }));
+    // The Engineer page says whether the driver's message overlay is on.
+    this.deps.engineer?.refresh();
     // Turning an overlay on or off changes the scenes that follow the in-sim layout.
     this.refreshScenes();
     this.pushView();
@@ -374,8 +397,22 @@ export class StreamingService {
     );
   }
 
-  private tapRate(): number {
-    return this.deps.appSettings().performance.telemetryRateHz;
+  /**
+   * Opens, re-rates or closes main's telemetry subscription for the pages: the performance rate
+   * while an overlay page is connected, a low rate for Engineer pages only, none without pages.
+   */
+  private syncTap(): void {
+    const engineer = this.deps.engineer?.size ?? 0;
+    if (this.hub.size > 0) this.deps.tap.open(this.deps.appSettings().performance.telemetryRateHz);
+    else if (engineer > 0) this.deps.tap.open(ENGINEER_TAP_HZ);
+    else {
+      this.deps.tap.close();
+      this.deps.engineer?.forgetFrame();
+    }
+  }
+
+  private engineerOverlayOn(): boolean {
+    return this.deps.overlaySettings.get(ENGINEER_MESSAGE_OVERLAY_ID)?.enabled === true;
   }
 
   private setStatus(status: StreamingServerStatus): void {

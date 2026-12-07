@@ -149,6 +149,10 @@ const api: OverlayApi = {
     reportButton: (deviceId, button) => ipcRenderer.send(IPC.gamepadButton, deviceId, button),
     reportDevices: (deviceIds) => ipcRenderer.send(IPC.gamepadDevices, deviceIds),
   },
+  engineerMessage: {
+    get: () => ipcRenderer.invoke(IPC.engineerMessageGet),
+    onChanged: (callback) => subscribe(IPC.engineerMessageChanged, callback),
+  },
   leaderboardClass: {
     get: () => ipcRenderer.invoke(IPC.leaderboardClassGet),
     onChanged: (callback) => subscribe(IPC.leaderboardClassChanged, callback),
@@ -158,6 +162,7 @@ const api: OverlayApi = {
     setEnabled: (on) => ipcRenderer.invoke(IPC.streamingSetEnabled, on),
     setPort: (port) => ipcRenderer.invoke(IPC.streamingSetPort, port),
     setAllowLan: (on) => ipcRenderer.invoke(IPC.streamingSetAllowLan, on),
+    setEngineerMessages: (on) => ipcRenderer.invoke(IPC.streamingSetEngineerMessages, on),
     addScene: () => ipcRenderer.invoke(IPC.streamingAddScene),
     renameScene: (id, name) => ipcRenderer.invoke(IPC.streamingRenameScene, id, name),
     removeScene: (id) => ipcRenderer.invoke(IPC.streamingRemoveScene, id),

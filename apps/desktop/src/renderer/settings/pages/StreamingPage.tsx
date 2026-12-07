@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { StreamingView } from "../../../shared/streaming-types";
+import { ENGINEER_MESSAGE_OVERLAY_ID } from "@overlay/overlays/engineer";
 import { StreamingForm } from "../streaming/StreamingForm";
 
 /** Streaming (OBS): browser-source links, the server switch and the stream scenes. */
@@ -32,6 +33,11 @@ export function StreamingPage() {
       onSceneSize={(id, w, h) => void api.setSceneSize(id, w, h).then(setView)}
       onSceneFollow={(id, on) => void api.setSceneFollow(id, on).then(setView)}
       onSceneItems={(id, items) => void api.setSceneItems(id, items).then(setView)}
+      onEngineerMessages={(on) => void api.setEngineerMessages(on).then(setView)}
+      onEngineerOverlay={(on) =>
+        // The main process pushes the new view once the overlay setting has changed.
+        void window.overlayApi.overlays.update(ENGINEER_MESSAGE_OVERLAY_ID, { enabled: on })
+      }
     />
   );
 }

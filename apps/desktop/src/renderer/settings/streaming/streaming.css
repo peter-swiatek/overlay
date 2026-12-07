@@ -337,3 +337,21 @@
   padding: 8px 10px;
   margin: 14px 0 0;
 }
+
+/* Engineer screen */
+.st-engineer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.st-engineer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 8px;
+}
+.st-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+}

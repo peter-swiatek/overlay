@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  ENGINEER_PATH,
   scenePath,
   serverUrl,
   type ResolvedPlacement,
@@ -35,6 +36,10 @@ export interface StreamingFormProps {
   onSceneSize(id: string, width: number, height: number): void;
   onSceneFollow(id: string, on: boolean): void;
   onSceneItems(id: string, items: ScenePlacement[]): void;
+  /** The Engineer page's messages to the driver on or off. */
+  onEngineerMessages(on: boolean): void;
+  /** The Engineer message overlay on or off. */
+  onEngineerOverlay(on: boolean): void;
   /** Puts text on the clipboard; tests pass their own. */
   copy?(text: string): Promise<void>;
   /** The scene being arranged (tests open the editor with it). */
@@ -269,6 +274,89 @@ function SceneCard(
   );
 }
 
+/** The Engineer screen: its links, the network hint and the message switches. */
+function EngineerSection({
+  view,
+  port,
+  copy,
+  onAllowLan,
+  onEngineerMessages,
+  onEngineerOverlay,
+}: {
+  view: StreamingView;
+  port: number;
+  copy(text: string): Promise<void>;
+  onAllowLan(on: boolean): void;
+  onEngineerMessages(on: boolean): void;
+  onEngineerOverlay(on: boolean): void;
+}) {
+  const { config } = view;
+  return (
+    <div className="st-engineer">
+      <p className="muted st-card-help">
+        A live dashboard for your race engineer or a teammate, in any browser: class standings, last
+        laps, fuel, tyres and your stint. It only shows what the sim gives. It can send you short
+        messages, shown on your screen for 8 seconds.
+      </p>
+      {!config.enabled && (
+        <p className="st-hint">Turn on browser sources above to open the Engineer screen.</p>
+      )}
+      <div className="st-engineer-links">
+        <span className="muted">On this PC:</span>
+        <UrlField
+          url={serverUrl(LOCAL_HOST, port, ENGINEER_PATH)}
+          label="Engineer link"
+          copy={copy}
+        />
+      </div>
+      {config.allowLan ? (
+        view.lanAddresses.length > 0 && (
+          <div className="st-engineer-links">
+            <span className="muted">On another PC, tablet or phone on your network:</span>
+            {view.lanAddresses.map((address) => (
+              <UrlField
+                key={address}
+                url={serverUrl(address, port, ENGINEER_PATH)}
+                label={`Engineer network link ${address}`}
+                copy={copy}
+              />
+            ))}
+          </div>
+        )
+      ) : (
+        <p className="st-hint">
+          Your engineer is usually on another PC or a tablet. Turn on &quot;Allow other PCs on my
+          network&quot; to get a link that works there.{" "}
+          <Button onClick={() => onAllowLan(true)}>Allow other PCs</Button>
+        </p>
+      )}
+      <label className="st-follow">
+        Messages from the engineer
+        <Toggle
+          label="Messages from the engineer"
+          checked={config.engineerMessages}
+          onChange={onEngineerMessages}
+        />
+      </label>
+      {config.engineerMessages && (
+        <label className="st-follow">
+          Show messages on my screen (Engineer message overlay)
+          <Toggle
+            label="Show messages on my screen"
+            checked={view.engineerOverlayOn}
+            onChange={onEngineerOverlay}
+          />
+        </label>
+      )}
+      <p className="muted st-card-help">
+        Messages show top centre. Move the Engineer message overlay in edit mode like any other
+        overlay; it stays invisible while there is no message. Only the Engineer page opened from
+        this app can send them, and the link changes each time the app starts.
+      </p>
+    </div>
+  );
+}
+
 /** The Streaming page itself, separate from the IPC so it renders with a fake view. */
 export function StreamingForm(props: StreamingFormProps) {
   const { view, onEnabled, onPort, onAllowLan } = props;
@@ -348,6 +436,16 @@ export function StreamingForm(props: StreamingFormProps) {
           )}
         </div>
       )}
+
+      <h3 className="st-section">Engineer screen</h3>
+      <EngineerSection
+        view={view}
+        port={port}
+        copy={copy}
+        onAllowLan={onAllowLan}
+        onEngineerMessages={props.onEngineerMessages}
+        onEngineerOverlay={props.onEngineerOverlay}
+      />
 
       <h3 className="st-section">Whole scene</h3>
       {editingScene ? (

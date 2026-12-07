@@ -10,6 +10,7 @@ import type { ActiveTheme } from "@overlay/theme/types";
 import { DEFAULT_APP_SETTINGS, type AppSettings } from "../shared/app-settings-types";
 import type { StreamingView } from "../shared/streaming-types";
 import type { Layout } from "./layout";
+import { ENGINEER_TAP_HZ, EngineerFeed } from "./engineer-feed";
 import { StreamingService, overlaySizeOf, streamableInstances, type ServerLike } from "./streaming";
 import { ListenError } from "./streaming-server";
 import { StreamingStore } from "./streaming-store";
@@ -77,7 +78,18 @@ function setup() {
   const views: StreamingView[] = [];
   const tap = { open: vi.fn(), close: vi.fn(), requestOutline: vi.fn(async () => null) };
   const server = new FakeServer();
+  let engineerMessage: { id: number; text: string } | null = null;
+  const engineer = new EngineerFeed({
+    now: () => 0,
+    options: () => ({
+      livePositions: true,
+      safetyMarginLaps: 1,
+      messages: { enabled: true, overlayOn: true },
+    }),
+  });
   const service = new StreamingService(server, {
+    engineer,
+    engineerMessage: () => engineerMessage,
     store,
     manifests: OVERLAY_MANIFESTS,
     overlaySettings: { getAll: () => settings, get: (id) => settings[id] },
@@ -109,6 +121,10 @@ function setup() {
     tap,
     views,
     flush,
+    engineer,
+    setEngineerMessage: (m: { id: number; text: string } | null) => {
+      engineerMessage = m;
+    },
     setApp: (next: AppSettings) => {
       app = next;
     },
@@ -294,5 +310,45 @@ describe("StreamingService", () => {
     await service.dispose();
     expect(tap.close).toHaveBeenCalled();
     expect(service.hub.size).toBe(0);
+  });
+
+  it("runs telemetry for Engineer pages at a low rate, and at the performance rate with overlays", () => {
+    const { service, tap, engineer } = setup();
+    const page = new FakeRes();
+    expect(engineer.open(page as unknown as ServerResponse)).toBe(true);
+    expect(tap.open).toHaveBeenLastCalledWith(ENGINEER_TAP_HZ);
+    expect(page.events("engineer")).toHaveLength(1);
+    const overlay = open(service, { kind: "overlay", id: "relative" });
+    expect(tap.open).toHaveBeenLastCalledWith(DEFAULT_APP_SETTINGS.performance.telemetryRateHz);
+    service.hub.closeAll();
+    expect(tap.open).toHaveBeenLastCalledWith(ENGINEER_TAP_HZ);
+    expect(overlay.events("snapshot")).toHaveLength(1);
+    engineer.hub.closeAll();
+    expect(tap.close).toHaveBeenCalled();
+  });
+
+  it("passes the engineer's message to overlay pages, and says whether its overlay is on", () => {
+    const { service, settings, setEngineerMessage } = setup();
+    expect(service.view().engineerOverlayOn).toBe(false);
+    settings["engineer-message"] = defaultInstanceSettings(manifest("engineer-message"));
+    setEngineerMessage({ id: 3, text: "Push" });
+    const page = open(service, { kind: "overlay", id: "engineer-message" });
+    expect(page.events("snapshot")[0]).toMatchObject({ engineerMessage: { id: 3, text: "Push" } });
+    service.onEngineerMessage(null);
+    expect(page.events("engineer-message")).toEqual([{ message: null }]);
+    expect(service.view().engineerOverlayOn).toBe(true);
+    settings["engineer-message"] = { ...settings["engineer-message"]!, enabled: false };
+    expect(service.view().engineerOverlayOn).toBe(false);
+  });
+
+  it("sends Engineer pages a fresh snapshot when a setting they show changes", async () => {
+    const { service, store, engineer } = setup();
+    service.start();
+    const page = new FakeRes();
+    engineer.open(page as unknown as ServerResponse);
+    store.setEngineerMessages(false);
+    expect(page.events("engineer")).toHaveLength(2);
+    await service.dispose();
+    expect(engineer.size).toBe(0);
   });
 });

@@ -21,7 +21,9 @@
     "./web-url": "./src/shared/web-url.ts",
     "./driver-tags": "./src/shared/driver-tags.ts",
     "./webview": "./src/webview/options.ts",
-    "./twitch-chat": "./src/twitch-chat/options.ts"
+    "./twitch-chat": "./src/twitch-chat/options.ts",
+    "./engineer": "./src/engineer/index.ts",
+    "./engineer-testing": "./src/engineer/testing.ts"
   },
   "dependencies": {
     "@overlay/sim-core": "workspace:*",

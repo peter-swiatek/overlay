@@ -10,6 +10,7 @@ type Store = Pick<
   | "setEnabled"
   | "setPort"
   | "setAllowLan"
+  | "setEngineerMessages"
   | "addScene"
   | "renameScene"
   | "removeScene"
@@ -36,6 +37,9 @@ export function streamingHandlers(
     [IPC.streamingSetEnabled]: handler(IPC.streamingSetEnabled, (on) => store.setEnabled(on)),
     [IPC.streamingSetPort]: handler(IPC.streamingSetPort, (port) => store.setPort(port)),
     [IPC.streamingSetAllowLan]: handler(IPC.streamingSetAllowLan, (on) => store.setAllowLan(on)),
+    [IPC.streamingSetEngineerMessages]: handler(IPC.streamingSetEngineerMessages, (on) =>
+      store.setEngineerMessages(on),
+    ),
     [IPC.streamingAddScene]: handler(IPC.streamingAddScene, () => store.addScene()),
     [IPC.streamingRenameScene]: handler(IPC.streamingRenameScene, (id, name) =>
       store.renameScene(id, name),

@@ -14,6 +14,7 @@ const required = [
   "out/renderer/settings/index.html",
   "out/renderer/overlay/index.html",
   "out/renderer/gamepad/index.html",
+  "out/renderer/engineer/index.html",
   "resources/tray.ico",
 ];
 

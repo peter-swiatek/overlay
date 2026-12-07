@@ -7,6 +7,7 @@
 import type { OverlayInstanceSettings } from "@overlay/overlays/contract";
 import type { DriverTagMap } from "@overlay/overlays/driver-tags";
 import type { ActiveTheme } from "@overlay/theme/types";
+import type { EngineerMessage } from "@overlay/overlays/engineer";
 import type { AppSettings } from "./app-settings-types";
 
 export const DEFAULT_STREAMING_PORT = 7300;
@@ -58,6 +59,11 @@ export interface StreamingConfig {
   /** Bind 0.0.0.0 (other PCs on the network) instead of 127.0.0.1. */
   allowLan: boolean;
   scenes: StreamScene[];
+  /**
+   * The Engineer page may send the driver short messages (POST /engineer/message). On by default;
+   * absent in files saved before it.
+   */
+  engineerMessages: boolean;
 }
 
 export const DEFAULT_STREAMING_CONFIG: StreamingConfig = {
@@ -75,6 +81,7 @@ export const DEFAULT_STREAMING_CONFIG: StreamingConfig = {
       items: [],
     },
   ],
+  engineerMessages: true,
 };
 
 export type StreamingServerStatus =
@@ -100,6 +107,8 @@ export interface StreamingView {
   overlays: StreamingOverlay[];
   /** What each scene draws now, by scene id (a following scene shows the in-sim layout). */
   previews: Record<string, ResolvedPlacement[]>;
+  /** The Engineer message overlay is switched on (it shows the messages on the driver's screen). */
+  engineerOverlayOn: boolean;
 }
 
 /** A scene with "follow my in-sim layout" resolved: the overlays to draw, where, and how big. */
@@ -129,6 +138,8 @@ export interface StreamSnapshot {
   leaderboardClassStep: number;
   /** For a scene page; null on a single overlay page. */
   scene: ResolvedScene | null;
+  /** The engineer's message showing now (absent in older apps: none). */
+  engineerMessage?: EngineerMessage | null;
 }
 
 /**
@@ -140,6 +151,8 @@ export interface StreamSnapshot {
  * - overlay: { id, settings }; removed: { id }
  * - class-step: { step }
  * - scene: { scene: ResolvedScene, overlays: Record<string, OverlayInstanceSettings> }
+ * - engineer-message: { message: EngineerMessage | null }
+ * - engineer: an EngineerSnapshot (Engineer pages only; not an overlay page event)
  */
 export type StreamEventName =
   | "snapshot"
@@ -151,7 +164,9 @@ export type StreamEventName =
   | "removed"
   | "class-step"
   | "scene"
-  | "driver-tags";
+  | "driver-tags"
+  | "engineer-message"
+  | "engineer";
 
 export const STREAM_EVENT_NAMES: readonly StreamEventName[] = [
   "snapshot",
@@ -164,11 +179,17 @@ export const STREAM_EVENT_NAMES: readonly StreamEventName[] = [
   "class-step",
   "scene",
   "driver-tags",
+  "engineer-message",
 ];
 
 /** The SSE endpoint and the track outline endpoint. */
 export const EVENTS_PATH = "/events";
 export const OUTLINE_PATH = "/track-outline";
+
+/** The Engineer page, its snapshot stream and its one write endpoint (see main/engineer-gate.ts). */
+export const ENGINEER_PATH = "/engineer";
+export const ENGINEER_EVENTS_PATH = "/engineer/events";
+export const ENGINEER_MESSAGE_PATH = "/engineer/message";
 
 const INSTANCE_ID_RE = /^[a-z0-9][a-z0-9-]{0,47}(?::\d{1,2})?$/;
 const SCENE_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;

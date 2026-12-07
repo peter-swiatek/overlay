@@ -30,6 +30,7 @@ function view(
         { instanceId: "inputs", x: 1480, y: 940, w: 400, h: 110, scale: 1 },
       ],
     },
+    engineerOverlayOn: true,
     ...patch,
   };
 }
@@ -47,12 +48,30 @@ function render(v: StreamingView, extra: Partial<StreamingFormProps> = {}): stri
       onSceneSize={noop}
       onSceneFollow={noop}
       onSceneItems={noop}
+      onEngineerMessages={noop}
+      onEngineerOverlay={noop}
       {...extra}
     />,
   );
 }
 
 describe("StreamingForm", () => {
+  it("has an Engineer section: the link, the network hint and the message switches", () => {
+    const local = render(view({}, { enabled: true, allowLan: false }));
+    expect(local).toContain("Engineer screen");
+    expect(local).toContain('value="http://localhost:7300/engineer"');
+    expect(local).toContain("Turn on &quot;Allow other PCs on my network&quot;");
+    expect(local).toContain("Allow other PCs</button>");
+    expect(local).toContain("Messages from the engineer");
+    expect(local).toContain("Show messages on my screen");
+    const lan = render(view({}, { enabled: true, allowLan: true }));
+    expect(lan).toContain('value="http://192.168.1.20:7300/engineer"');
+    expect(lan).not.toContain("Allow other PCs</button>");
+    const off = render(view({}, { enabled: false, engineerMessages: false }));
+    expect(off).toContain("Turn on browser sources above to open the Engineer screen.");
+    expect(off).not.toContain("Show messages on my screen");
+  });
+
   it("shows the server controls, the scene and the single overlay links", () => {
     const html = render(view({}, { enabled: true }));
     for (const text of [

@@ -5,6 +5,7 @@ import type { Corner, TelemetryFrame, TrackOutline } from "@overlay/sim-core/typ
 import { DEFAULT_DISPLAY_PREFS, type DisplayPrefs } from "@overlay/ui/types";
 import type { PageRect } from "./contract";
 import type { ChatState } from "./twitch-chat/state";
+import type { EngineerMessage } from "./engineer/message";
 
 /** Gets the newest frame (null before the first) and whether the stream went stale. */
 export type TelemetrySelector<T> = (frame: TelemetryFrame | null, stale: boolean) => T;
@@ -66,6 +67,11 @@ export interface OverlayRuntime {
    * Leaderboard's own options). The Leaderboard resolves it against the session's classes.
    */
   leaderboardClassStep?: number;
+  /**
+   * Overlay windows and browser sources (absent in the settings preview): the race engineer's
+   * message showing now, or null. The host keeps the queue; the Engineer message overlay draws it.
+   */
+  useEngineerMessage?: () => EngineerMessage | null;
 }
 
 export const OverlayRuntimeContext = createContext<OverlayRuntime | null>(null);

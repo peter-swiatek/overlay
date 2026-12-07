@@ -2,6 +2,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import {
+  ENGINEER_EVENTS_PATH,
+  ENGINEER_MESSAGE_PATH,
+  ENGINEER_PATH,
   EVENTS_PATH,
   OUTLINE_PATH,
   isInstanceIdShape,
@@ -9,6 +12,12 @@ import {
   routeOf,
   type BrowserRoute,
 } from "../shared/streaming-types";
+import {
+  ENGINEER_TOKEN_HEADER,
+  MAX_MESSAGE_BODY_BYTES,
+  type EngineerGateReply,
+  type EngineerMessageRequest,
+} from "./engineer-gate";
 import { isAllowedHost } from "./streaming-net";
 
 /** Open sockets at once, pages and their assets together. */
@@ -51,8 +60,50 @@ export interface StreamingServerDeps {
   openStream(target: StreamTarget, res: ServerResponse): boolean;
   /** The track outline reply from the telemetry process, or null. */
   trackOutline(trackKey: string): Promise<unknown>;
+  /**
+   * The Engineer page: the per-run token written into the page, its snapshot stream (false at the
+   * page cap) and the message endpoint. Absent: no Engineer page.
+   */
+  engineer?: {
+    token(): string;
+    openStream(res: ServerResponse): boolean;
+    message(req: EngineerMessageRequest): EngineerGateReply;
+  };
   /** Reads a file; tests can serve from memory. */
   readFile?: (path: string) => Promise<Buffer>;
+}
+
+function headerOf(req: IncomingMessage, name: string): string | undefined {
+  const value = req.headers[name];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** The request body as text; null when it is larger than `limit` bytes. */
+function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
+  const declared = Number(req.headers["content-length"]);
+  if (Number.isFinite(declared) && declared > limit) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let done = false;
+    const finish = (value: string | null): void => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > limit) {
+        finish(null);
+        req.pause();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => finish(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", () => finish(null));
+    req.on("aborted", () => finish(null));
+  });
 }
 
 /** Why the server did not start. */
@@ -77,8 +128,12 @@ export function listenErrorOf(err: unknown, port: number): ListenError {
   return new ListenError("other", err instanceof Error ? err.message : String(err));
 }
 
+/** The built Engineer page's empty token tag; the server fills it in (see engineer-gate.ts). */
+export const ENGINEER_TOKEN_META = /<meta name="engineer-token" content="[^"]*"\s*\/?>/;
+
 function baseHeaders(): Record<string, string> {
-  // Read-only and same-origin: no CORS headers on anything.
+  // Same-origin only: no CORS headers on anything, so no other site can read a reply or send
+  // the Engineer message request (its custom header needs a preflight we never grant).
   return {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -172,12 +227,21 @@ export class StreamingServer {
       sendText(res, 403, "Forbidden host");
       return;
     }
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const path = url.pathname;
+    // The one write: a message to the driver from the Engineer page.
+    if (path === ENGINEER_MESSAGE_PATH && this.deps.engineer) {
+      if (req.method !== "POST") {
+        sendText(res, 405, "POST only", { Allow: "POST" });
+        return;
+      }
+      await this.engineerMessage(req, res);
+      return;
+    }
     if (req.method !== "GET" && req.method !== "HEAD") {
       sendText(res, 405, "Read-only", { Allow: "GET, HEAD" });
       return;
     }
-    const url = new URL(req.url ?? "/", "http://localhost");
-    const path = url.pathname;
 
     if (path === "/") {
       this.sendBody(req, res, 200, "text/html; charset=utf-8", Buffer.from(INDEX_HTML), false);
@@ -190,6 +254,26 @@ export class StreamingServer {
     }
     if (path === EVENTS_PATH) {
       this.openStream(url, res);
+      return;
+    }
+    if ((path === ENGINEER_PATH || path === `${ENGINEER_PATH}/`) && this.deps.engineer) {
+      const html = await this.read(join(this.deps.rendererDir, "engineer", "index.html"));
+      if (html === undefined) {
+        sendText(res, 500, "The Engineer page is missing from this build");
+        return;
+      }
+      const page = html
+        .toString("utf8")
+        .replace(
+          ENGINEER_TOKEN_META,
+          `<meta name="engineer-token" content="${this.deps.engineer.token()}" />`,
+        );
+      this.sendBody(req, res, 200, "text/html; charset=utf-8", Buffer.from(page), false);
+      return;
+    }
+    if (path === ENGINEER_EVENTS_PATH && this.deps.engineer) {
+      this.startEvents(res);
+      if (!this.deps.engineer.openStream(res)) res.end(": too many Engineer pages\n\n");
       return;
     }
     if (path === OUTLINE_PATH) {
@@ -226,6 +310,14 @@ export class StreamingServer {
       sendText(res, 404, "Not found");
       return;
     }
+    this.startEvents(res);
+    if (!this.deps.openStream(target, res)) {
+      res.end(": too many browser sources\n\n");
+    }
+  }
+
+  /** Sends the event stream headers. */
+  private startEvents(res: ServerResponse): void {
     res.writeHead(200, {
       ...baseHeaders(),
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -236,9 +328,30 @@ export class StreamingServer {
     res.socket?.setNoDelay(true);
     // Reconnect quickly after the app restarts the server.
     res.write("retry: 2000\n\n");
-    if (!this.deps.openStream(target, res)) {
-      res.end(": too many browser sources\n\n");
-    }
+  }
+
+  private async engineerMessage(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const engineer = this.deps.engineer;
+    if (!engineer) return;
+    const body = await readBody(req, MAX_MESSAGE_BODY_BYTES);
+    const reply: EngineerGateReply =
+      body === null
+        ? { status: 413, body: { ok: false, error: "Message too long" } }
+        : engineer.message({
+            token: headerOf(req, ENGINEER_TOKEN_HEADER),
+            contentType: headerOf(req, "content-type"),
+            body,
+          });
+    const json = Buffer.from(JSON.stringify(reply.body));
+    res.writeHead(reply.status, {
+      ...baseHeaders(),
+      "Content-Type": "application/json",
+      "Content-Length": String(json.length),
+      "Cache-Control": "no-store",
+      // The body may be left unread (too big): do not reuse the connection.
+      ...(body === null ? { Connection: "close" } : {}),
+    });
+    res.end(json);
   }
 
   private async sendAsset(req: IncomingMessage, res: ServerResponse, name: string): Promise<void> {
