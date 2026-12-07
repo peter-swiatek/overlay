@@ -72,6 +72,8 @@ export function listOverlays(
   for (const e of overlayEntries(manifests, all, developerEnabled)) {
     (settingsOf(e.manifest, all, e.id).enabled ? active : available).push(e);
   }
+  // Available overlays are easier to find in alphabetical order ("Relative 2" after "Relative").
+  available.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
   return { active, available };
 }
 
