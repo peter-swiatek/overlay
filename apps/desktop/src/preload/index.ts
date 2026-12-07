@@ -120,6 +120,10 @@ const api: OverlayApi = {
     create: (match, name) => ipcRenderer.invoke(IPC.layoutsCreate, match, name),
     editBegin: (id) => ipcRenderer.invoke(IPC.layoutsEditBegin, id),
     editEnd: (keep) => ipcRenderer.invoke(IPC.layoutsEditEnd, keep),
+    updateSettings: (target, instanceId, patch) =>
+      ipcRenderer.invoke(IPC.layoutsUpdateSettings, target, instanceId, patch),
+    copySettings: (instanceId, layoutIds, shared) =>
+      ipcRenderer.invoke(IPC.layoutsCopySettings, instanceId, layoutIds, shared),
     setOwnSettings: (id, instanceId, on) =>
       ipcRenderer.invoke(IPC.layoutsSetOwnSettings, id, instanceId, on),
     duplicate: (id) => ipcRenderer.invoke(IPC.layoutsDuplicate, id),

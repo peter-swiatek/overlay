@@ -9,7 +9,9 @@ import {
   type LayoutsState,
   type SimContext,
 } from "../../../shared/layout-types";
-import { EditBar, LayoutsView, type LayoutActions } from "./LayoutsView";
+import { EditBar, LayoutOverlays, LayoutsView, type LayoutActions } from "./LayoutsView";
+import { CopyToLayout } from "./CopyToLayout";
+import { settingsInLayout, settingsTarget } from "./LayoutOverlayEditor";
 import { LayoutSettingsNote } from "./LayoutSettingsNote";
 import {
   addCar,
@@ -61,6 +63,7 @@ const group = (patch: Partial<LayoutView> & { id: string }): LayoutView => ({
   match: m(),
   enabled: {},
   ownSettings: [],
+  own: {},
   ...patch,
 });
 const context = (c: Partial<SimContext> = {}): SimContext => ({
@@ -98,6 +101,7 @@ const state = (patch: Partial<LayoutsState> = {}): LayoutsState => ({
   autoSwitch: true,
   context: context(),
   editingId: null,
+  shared: {},
   ...patch,
 });
 const render = (s: LayoutsState) =>
@@ -231,7 +235,7 @@ describe("LayoutsView", () => {
     expect(html).toMatch(/aria-label="Any game layouts"/);
     expect(html.indexOf("Everything else")).toBeGreaterThan(html.indexOf("Le Mans Ultimate"));
     expect(html.match(/>Use this layout when</g)).toHaveLength(2);
-    expect(html.match(/>Overlays in this layout/g)).toHaveLength(3);
+    expect(html.match(/>Overlays &amp; settings</g)).toHaveLength(3);
     expect(html).toContain("+ New layout");
     expect(html.match(/aria-label="Layout name"/g)).toHaveLength(2);
     expect(html.match(/aria-label="Delete /g)).toHaveLength(2);
@@ -261,19 +265,30 @@ describe("LayoutsView", () => {
     expect(html).not.toContain("+ Add current");
   });
 
-  it("lists only the overlays the layout's game offers, with this layout's on/off", () => {
-    const html = render(state());
-    const formula = card(html, "iRacing formula");
-    expect(formula).toContain("Compact HUD");
-    expect(formula).not.toContain("Car Status");
-    expect(formula).toContain("2 of 3 on");
-    const lmu = card(html, "Le Mans Ultimate");
-    expect(lmu).toContain("Car Status");
-    expect(lmu).not.toContain("Compact HUD");
-    expect(lmu).toContain("1 of 3 on");
-    const fallback = card(html, "Everything else");
-    expect(fallback).toContain("Relative 2");
-    expect(fallback).toContain("1 of 4 on");
+  it("lists only the overlays the layout's game offers, on ones first, beside the editor", () => {
+    const [formula, lmu, fallback] = state().layouts;
+    const list = (layout: LayoutView, editor = false) =>
+      renderToStaticMarkup(
+        <LayoutOverlays
+          layout={layout}
+          overlays={OVERLAYS}
+          actions={actions}
+          renderEditor={editor ? (l, id) => <p>{`editor ${l.id} ${id}`}</p> : undefined}
+        />,
+      );
+    const f = list(formula!, true);
+    expect(f).toContain("On in this layout · 2");
+    expect(f).toContain("Compact HUD");
+    expect(f).not.toContain("Car Status");
+    expect(f.indexOf("Relative 2")).toBeGreaterThan(f.indexOf("Compact HUD"));
+    // The first overlay that is on is picked.
+    expect(f).toContain("editor layout-1 relative");
+    const l = list(lmu!);
+    expect(l).toContain("Car Status");
+    expect(l).not.toContain("Compact HUD");
+    expect(l).toContain("On in this layout · 1");
+    expect(l).toContain("Pick an overlay to change its settings.");
+    expect(list(fallback!)).toContain("Relative 2");
   });
 
   it("offers Use now and Edit positions on every layout", () => {
@@ -295,14 +310,13 @@ describe("LayoutsView", () => {
 });
 
 describe("own settings per layout", () => {
-  it("offers Shared / Own settings on the overlays that are on, and marks the own ones", () => {
-    const s = state();
-    s.layouts[0]!.ownSettings = ["relative"];
-    const html = card(render(s), "iRacing formula");
-    expect(html).toMatch(/aria-pressed="true"[^>]*>Own settings</);
-    expect(html).toMatch(/aria-pressed="false"[^>]*>Shared</);
-    // Off overlays without own settings get no switch.
-    expect(html).not.toContain('aria-label="Own settings for Relative 2');
+  it("tags the overlays with their own settings in the layout", () => {
+    const layout = { ...state().layouts[0]!, ownSettings: ["relative"] };
+    const html = renderToStaticMarkup(
+      <LayoutOverlays layout={layout} overlays={OVERLAYS} actions={actions} />,
+    );
+    expect(html.match(/class="lay-own-tag"/g)).toHaveLength(1);
+    expect(html).toMatch(/>Relative<\/button><em class="lay-own-tag"/);
   });
 
   it("tells the Overlays page whose settings it edits", () => {
@@ -317,5 +331,35 @@ describe("own settings per layout", () => {
     s.layouts[0]!.ownSettings = ["relative"];
     expect(note("relative")).toContain("for the layout <b>iRacing formula</b> only");
     expect(note("relative")).toContain("Use the shared settings");
+  });
+});
+
+describe("settings in a layout", () => {
+  const live = { enabled: true, common: { opacityPct: 100 }, options: { a: 1 } } as never;
+  const copy = { common: { opacityPct: 40 }, options: { a: 2 } } as never;
+
+  it("edits a layout's own copy, else the shared settings", () => {
+    const s = state();
+    const formula = { ...s.layouts[0]!, own: { relative: copy } };
+    expect(settingsTarget(formula, "relative")).toBe("layout-1");
+    expect(settingsTarget(formula, "spotter")).toBe("shared");
+    expect(settingsInLayout(s, formula, "relative", live)).toMatchObject({
+      enabled: true,
+      common: { opacityPct: 40 },
+    });
+    // The shared copy kept aside while the active layout has its own.
+    const withShared = { ...s, shared: { spotter: copy } };
+    expect(settingsInLayout(withShared, formula, "spotter", live)).toMatchObject({
+      common: { opacityPct: 40 },
+    });
+    expect(settingsInLayout(s, formula, "spotter", live)).toBe(live);
+  });
+
+  it("Copy to layout starts closed with one button", () => {
+    const html = renderToStaticMarkup(
+      <CopyToLayout state={state()} instanceId="relative" title="Relative" onCopy={noop} />,
+    );
+    expect(html).toContain("Copy to layout");
+    expect(html).not.toContain("Copy these");
   });
 });

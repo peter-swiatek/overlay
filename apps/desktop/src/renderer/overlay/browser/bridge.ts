@@ -296,6 +296,8 @@ export class BrowserBridge {
         setMatch: unavailable,
         setAutoSwitch: unavailable,
         setEnabled: unavailable,
+        updateSettings: unavailable,
+        copySettings: unavailable,
         onChanged: noSubscription,
       },
       updates: {

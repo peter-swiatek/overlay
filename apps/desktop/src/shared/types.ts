@@ -216,6 +216,10 @@ export const IPC = {
   layoutsEditEnd: "layouts:edit-end",
   /** Main window only: (layout id, instance id, on) gives an overlay its own settings in a layout. */
   layoutsSetOwnSettings: "layouts:set-own-settings",
+  /** Main window only: (target layout id or "shared", instance id, settings patch). */
+  layoutsUpdateSettings: "layouts:update-settings",
+  /** Main window only: (instance id, layout ids, also the shared settings?). */
+  layoutsCopySettings: "layouts:copy-settings",
   /** Main window only: the update view; check now; restart to install; include test builds. */
   updatesGet: "updates:get",
   updatesCheck: "updates:check",
@@ -403,6 +407,13 @@ export interface OverlayApi {
     editBegin(id: string): Promise<LayoutsState>;
     editEnd(keep: boolean): Promise<LayoutsState>;
     setOwnSettings(id: string, instanceId: string, on: boolean): Promise<LayoutsState>;
+    /** `target`: a layout id (its own settings) or SHARED_SETTINGS. */
+    updateSettings(
+      target: string,
+      instanceId: string,
+      patch: OverlaySettingsPatch,
+    ): Promise<LayoutsState>;
+    copySettings(instanceId: string, layoutIds: string[], shared: boolean): Promise<LayoutsState>;
     duplicate(id: string): Promise<LayoutsState>;
     rename(id: string, name: string): Promise<LayoutsState>;
     remove(id: string): Promise<LayoutsState>;

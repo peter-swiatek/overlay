@@ -46,6 +46,8 @@ export type SendPatch = (patch: OverlaySettingsPatch, debounceKey?: string) => v
 export interface OverlayPanelProps {
   /** Whose settings these are (shared or the layout on screen's own), under the header. */
   layoutNote?: ReactNode;
+  /** More header buttons, before Add to / Remove from screen (Copy to layout). */
+  headerActions?: ReactNode;
   manifest: OverlayManifest;
   settings: OverlayInstanceSettings;
   sim: SimContext;
@@ -115,6 +117,7 @@ export function OverlayPanel({
   enableDisabled,
   onToggle,
   layoutNote,
+  headerActions,
 }: OverlayPanelProps) {
   const [tab, setTab] = useState<string>("general");
   const [confirming, setConfirming] = useState(false);
@@ -140,6 +143,7 @@ export function OverlayPanel({
             {enabled ? "On screen" : "Not on screen"}
           </span>
         )}
+        {headerActions}
         {onToggle &&
           enabled !== undefined &&
           (enabled ? (

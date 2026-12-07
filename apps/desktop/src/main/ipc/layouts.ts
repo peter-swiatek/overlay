@@ -1,4 +1,5 @@
 import { ipcMain } from "electron";
+import type { OverlaySettingsPatch } from "@overlay/overlays/contract";
 import type { LayoutsState } from "../../shared/layout-types";
 import { IPC } from "../../shared/types";
 import type { LayoutSwitcher } from "../layout-switcher";
@@ -45,6 +46,24 @@ export function createLayoutIpcHandlers(
         }
       }),
     ),
+    [IPC.layoutsUpdateSettings]: handle(
+      IPC.layoutsUpdateSettings,
+      withId((target, instanceId, patch) => {
+        if (typeof instanceId === "string" && typeof patch === "object" && patch !== null) {
+          switcher.updateSettings(target, instanceId, patch as OverlaySettingsPatch);
+        }
+      }),
+    ),
+    [IPC.layoutsCopySettings]: handle(IPC.layoutsCopySettings, (instanceId, ids, shared) => {
+      if (
+        typeof instanceId === "string" &&
+        Array.isArray(ids) &&
+        ids.every((i) => typeof i === "string") &&
+        typeof shared === "boolean"
+      ) {
+        switcher.copySettings(instanceId, ids as string[], shared);
+      }
+    }),
     [IPC.layoutsEditBegin]: handle(
       IPC.layoutsEditBegin,
       withId((id) => switcher.beginEdit(id)),
