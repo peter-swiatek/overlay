@@ -113,8 +113,8 @@ describe("OvertakeAlertOverlay", () => {
     // Car numbers without "#".
     expect(html).toMatch(/>15</);
     expect(html).not.toContain("#15");
-    expect(html).toContain('<span class="ov-oa-gap">+1.2s</span>');
-    expect(html).toContain('<span class="ov-oa-gap">+3.8s</span>');
+    expect(html).toContain('<span class="ov-oa-gap">-1.2</span>');
+    expect(html).toContain('<span class="ov-oa-gap">-3.8</span>');
     // Header row off; placed by its gap.
     expect(html).not.toContain("columnheader");
     expect(html).toContain("--oa-top:min(calc(100cqh - 2 * var(--ov-row-height, 24px))");
@@ -147,8 +147,8 @@ describe("OvertakeAlertOverlay", () => {
       expect(cells(html)).toBe(12);
       expect(html).toContain(">N. Quill<");
       expect(html).toContain(">K. Holm<");
-      expect(html).toContain(">+1.2s<");
-      expect(html).toContain(">+3.8s<");
+      expect(html).toContain(">-1.2<");
+      expect(html).toContain(">-3.8<");
     }
     expect(render(frame([3.8, 1.2]), {}, { editing: true })).not.toContain("Quill");
   });
