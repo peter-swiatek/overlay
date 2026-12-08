@@ -1,4 +1,5 @@
 import type { TelemetryFrame } from "@overlay/sim-core/types";
+import { formatDelta } from "@overlay/ui/format";
 import type { Decimals } from "@overlay/ui/types";
 import { driverRows, reuseRows, type DriverRow } from "../shared";
 
@@ -34,7 +35,7 @@ export interface OvertakeOptions {
 
 /** A driver row with what only the Overtake Alert shows. */
 export interface OvertakeRow extends DriverRow {
-  /** "+1.2s": seconds behind, one decimal. */
+  /** "-1.2": seconds behind, written like the Relative (minus = behind). */
   gapText: string;
   /**
    * 0 at the far end of the window (spawns at the bottom), 1 at no gap (the top):
@@ -60,9 +61,12 @@ export function classPaceS(frame: TelemetryFrame, classKey: string): number | nu
   return pace;
 }
 
-/** "+1.2s" */
-export function gapText(gapS: number): string {
-  return `+${gapS.toFixed(1)}s`;
+/**
+ * "-1.2": written like the Relative, where a car behind you has a minus gap (the cars here are
+ * always behind).
+ */
+export function gapText(gapS: number, decimals: Decimals = 1): string {
+  return formatDelta(-gapS, decimals);
 }
 
 /** clamp((window - gap) / window, 0, 1) */
@@ -131,7 +135,7 @@ export function overtakeView(
     .slice(0, Math.max(0, Math.floor(options.maxRows)))
     .map(({ row, gap }): OvertakeRow => ({
       ...row,
-      gapText: gapText(gap),
+      gapText: gapText(gap, options.gapDecimals),
       progress: gapProgress(gap, windowS),
     }));
   return reuseRows(previous, rows);

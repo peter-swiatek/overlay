@@ -2,3 +2,6 @@
   font-size: 11px;
   white-space: nowrap;
 }
+.ov-col > .ov-col-floor {
+  grid-column: 6;
+}

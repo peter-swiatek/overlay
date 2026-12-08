@@ -199,10 +199,63 @@ h2 {
   text-transform: uppercase;
   color: var(--muted);
 }
-.rail-version {
-  margin: 0;
-  padding: 8px;
+.rail-update {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
   font-size: 12px;
+}
+.rail-update-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.rail-update-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.rail-update-status {
+  color: var(--muted);
+  font-size: 11px;
+}
+.rail-update[data-state="downloaded"] .rail-update-status {
+  color: var(--ok);
+}
+.rail-update[data-state="error"] .rail-update-status {
+  color: var(--err);
+}
+.rail-update-btn {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.rail-update-btn[data-primary] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.rail-update-btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.rail-update-pre {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
 }
 .rail nav button {
   text-align: left;

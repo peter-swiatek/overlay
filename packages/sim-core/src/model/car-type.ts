@@ -1,4 +1,4 @@
-/** What kind of racing a car is doing, for picking overlay groups. iRacing only. */
+/** What kind of racing a car is doing, for picking layouts. iRacing only. */
 export type CarType = "formula" | "sports" | "oval" | "dirt";
 
 /** iRacing WeekendInfo Category. */

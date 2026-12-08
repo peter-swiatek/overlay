@@ -1,8 +1,61 @@
+.ap-theme-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 14px;
+}
 .ap-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 10px;
-  padding: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  align-content: start;
+}
+@media (max-width: 900px) {
+  .ap-theme-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ap-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ap-showcase-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ap-showcase-label {
+  font-weight: 600;
+}
+.ap-locked-section > summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  list-style: none;
+}
+.ap-locked-section > summary::-webkit-details-marker {
+  display: none;
+}
+.ap-locked-section > summary h2 {
+  margin: 0;
+}
+.ap-locked-section > summary h2::before {
+  content: "\25B8";
+  display: inline-block;
+  width: 1em;
+  color: var(--muted);
+}
+.ap-locked-section[open] > summary h2::before {
+  content: "\25BE";
+}
+.ap-locked-section > summary .muted {
+  margin: 0 0 0 1.1em;
 }
 .ap-card {
   display: flex;
@@ -18,10 +71,12 @@
   border-radius: 8px;
   cursor: pointer;
 }
+.ap-card:hover {
+  border-color: var(--muted);
+}
 .ap-card[aria-pressed="true"] {
-  border-color: var(--ov-accent);
-  outline: 2px solid var(--ov-accent);
-  outline-offset: 1px;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .ap-card-head {
   display: flex;
@@ -42,8 +97,8 @@
   border: 1px solid var(--border);
 }
 .ap-active {
-  background: var(--ov-accent);
-  color: #000;
+  background: var(--accent);
+  color: var(--accent-text);
   border-color: transparent;
 }
 .ap-swatches {
@@ -51,8 +106,8 @@
   gap: 6px;
 }
 .ap-swatch {
-  width: 32px;
-  height: 20px;
+  flex: 1;
+  height: 16px;
   border-radius: 4px;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -98,6 +153,7 @@
   flex-direction: column;
   gap: 8px;
   align-items: flex-start;
+  margin-bottom: 8px;
 }
 .ap-new .note {
   margin: 0;
@@ -218,4 +274,88 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: pre;
+}
+
+.ap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.ap-actions > .ap-new {
+  margin-bottom: 0;
+}
+.ap-actions > .ed-entry:has(> :not(.ctl-button)) {
+  flex-basis: 100%;
+}
+.ap-actions > .ed-entry {
+  padding: 0;
+}
+.ap-actions {
+  align-items: center;
+}
+.ap-actions > .ap-new {
+  display: contents;
+}
+.ap-actions > .ap-new > .note {
+  flex-basis: 100%;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* The labelled mini overlay on each theme card. */
+.ap-mock {
+  display: block;
+  padding: 6px;
+  border-radius: 6px;
+  background:
+    repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 0 0 / 10px 10px,
+    #5b6270;
+}
+.ap-mock-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--ov-border);
+  border-radius: 4px;
+  background: var(--ov-bg);
+  font-family: var(--ov-font-family);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ov-text);
+}
+.ap-mock-panel > span {
+  padding: 3px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ap-mock-title {
+  color: var(--ov-accent);
+  font-weight: 700;
+  border-bottom: 2px solid var(--ov-accent);
+}
+.ap-mock-header {
+  background: var(--ov-header);
+  color: var(--ov-text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 9px;
+}
+.ap-mock-row {
+  background: var(--ov-row);
+}
+.ap-mock-row[data-alt] {
+  background: var(--ov-row-alt);
+}
+.ap-mock-row[data-own] {
+  background: var(--ov-own-row);
+  font-weight: 700;
+}
+.ap-mock-muted {
+  color: var(--ov-text-muted);
+}
+.ap-mock-panel > span + span {
+  border-top: 1px solid var(--ov-border);
 }

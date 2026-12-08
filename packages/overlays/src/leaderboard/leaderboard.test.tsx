@@ -133,7 +133,7 @@ const AROUND: DriversAround = { showAll: false, around: 2, topMyClass: 3, topOth
 const ids = (rows: readonly DriverRow[]): number[] => rows.map((r) => r.carIdx);
 
 describe("leaderboardView", () => {
-  it("makes one unlabelled, uncoloured section in a single-class session", () => {
+  it("keeps a class section when there is only one class", () => {
     const frame = frameOf(
       [0, 1, 2].map((i) => ({ carIdx: i, classId: "x", position: 3 - i, classPosition: 3 - i })),
       1,
@@ -142,8 +142,7 @@ describe("leaderboardView", () => {
     const view = leaderboardView(frame, OPTS);
     expect(view.multiClass).toBe(false);
     expect(view.sections).toHaveLength(1);
-    expect(view.sections[0]?.label).toBe("");
-    expect(view.sections[0]?.colour).toBeNull();
+    expect(view.sections[0]?.label).toBe("Class");
     expect(ids(view.sections[0]?.rows ?? [])).toEqual([2, 1, 0]);
   });
 
@@ -471,13 +470,13 @@ describe("LeaderboardOverlay", () => {
     expect(html).toContain("ov-cell--pos-fade");
   });
 
-  it("draws no class bar in a single-class session", () => {
+  it("draws the class bar in a single-class session too", () => {
     const frame = frameOf(
       [0, 1].map((i) => ({ carIdx: i, classId: "x", position: i + 1, classPosition: i + 1 })),
       0,
       false,
     );
-    expect(render(frame, ALL)).not.toContain("ov-section-bar");
+    expect(render(frame, ALL)).toContain("ov-section-bar");
   });
 
   it("marks the own row", () => {

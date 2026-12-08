@@ -10,6 +10,7 @@ import { LayoutStore } from "./layout-store";
 import {
   LayoutsStore,
   copyName,
+  emptyMatch,
   layoutView,
   migrateLayouts,
   nextLayoutId,
@@ -73,7 +74,7 @@ describe("migrateLayouts", () => {
       ["layout-2", "Le Mans Ultimate", "lmu"],
     ]);
     const [def, iracing, lmu] = file.layouts;
-    expect(def?.match).toEqual({ game: null, sessions: [], carTypes: [], cars: [] });
+    expect(def?.match).toEqual(emptyMatch());
     expect(def?.bounds).toEqual(bounds(42));
     expect(def?.enabled["relative"]).toBe(all["relative"]?.enabled);
     expect(Object.keys(def?.enabled ?? {})).toEqual(Object.keys(all));
@@ -97,12 +98,13 @@ describe("parseMatch / patchMatch", () => {
         cars: [" Ferrari 296 GT3 ", "ferrari 296 gt3", "", 7, "BMW M4 GT3"],
       }),
     ).toEqual({
+      ...emptyMatch(),
       game: "iracing",
       sessions: ["qualifying", "race", "other"],
       carTypes: ["formula", "oval"],
       cars: ["Ferrari 296 GT3", "BMW M4 GT3"],
     });
-    expect(parseMatch(null)).toEqual({ game: null, sessions: [], carTypes: [], cars: [] });
+    expect(parseMatch(null)).toEqual(emptyMatch());
     expect(parseMatch({ game: "rf2" }).game).toBeNull();
     expect(parseCars(Array.from({ length: 80 }, (_, i) => `Car ${i}`))).toHaveLength(50);
   });
@@ -111,6 +113,19 @@ describe("parseMatch / patchMatch", () => {
     expect(parseMatch({ sims: ["lmu"] }).game).toBe("lmu");
     expect(parseMatch({ sims: ["iracing", "lmu"] }).game).toBeNull();
     expect(parseMatch({ sims: [] }).game).toBeNull();
+  });
+
+  it("reads car classes and tracks; files from before them read as any", () => {
+    const parsed = parseMatch({
+      game: "iracing",
+      series: [{ key: "series:447", name: "IMSA" }],
+      classes: ["GTP", "gtp", "LMP2"],
+      tracks: ["Daytona Road"],
+    });
+    expect(parsed).not.toHaveProperty("series");
+    expect(parsed.classes).toEqual(["GTP", "LMP2"]);
+    expect(parsed.tracks).toEqual(["Daytona Road"]);
+    expect(parseMatch({ game: "lmu" })).toMatchObject({ classes: [], tracks: [] });
   });
 
   it("drops car types from a Le Mans Ultimate group", () => {
@@ -203,8 +218,8 @@ describe("naming helpers", () => {
   it("finds free ids and names", () => {
     expect(nextLayoutId(["default"])).toBe("layout-1");
     expect(nextLayoutId(["layout-1", "layout-3"])).toBe("layout-2");
-    expect(nextLayoutName(["Everything else"])).toBe("Group 1");
-    expect(nextLayoutName(["Everything else", "group 1"])).toBe("Group 2");
+    expect(nextLayoutName(["Everything else"])).toBe("Layout 1");
+    expect(nextLayoutName(["Everything else", "layout 1"])).toBe("Layout 2");
     expect(copyName("Race")).toBe("Race copy");
     expect(copyName("x".repeat(40))).toHaveLength(40);
   });
@@ -213,9 +228,10 @@ describe("naming helpers", () => {
     const view = layoutView({
       id: "layout-1",
       name: "A",
-      match: { game: null, sessions: [], carTypes: [], cars: [] },
+      match: emptyMatch(),
       enabled: { relative: true, inputs: false },
       bounds: {},
+      own: {},
     });
     expect(view.enabled).toEqual({ relative: true, inputs: false });
     expect(view.isDefault).toBe(false);
@@ -267,6 +283,7 @@ describe("LayoutsStore", () => {
     expect(again.activeId).toBe(id);
     expect(again.autoSwitch).toBe(false);
     expect(again.get(id)?.match).toEqual({
+      ...emptyMatch(),
       game: "iracing",
       sessions: [],
       carTypes: ["formula"],
@@ -297,10 +314,10 @@ describe("LayoutsStore", () => {
   it("creates, duplicates, renames and deletes groups; the fallback cannot be renamed or deleted", () => {
     const { store } = makeStore();
     const created = store.createFromActive() ?? "";
-    expect(store.get(created)?.name).toBe("Group 1");
+    expect(store.get(created)?.name).toBe("Layout 1");
     store.setMatch(created, { sessions: ["race"] });
     const copy = store.duplicate(created) ?? "";
-    expect(store.get(copy)?.name).toBe("Group 1 copy");
+    expect(store.get(copy)?.name).toBe("Layout 1 copy");
     expect(store.get(copy)?.match.sessions).toEqual(["race"]);
     expect(store.rename(copy, "  Sprint ")).toBe(true);
     expect(store.get(copy)?.name).toBe("Sprint");

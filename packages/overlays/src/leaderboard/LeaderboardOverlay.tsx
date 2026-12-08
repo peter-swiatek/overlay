@@ -161,10 +161,8 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
       <InfoStrip items={header} leftCount={Math.ceil(header.length / 2)} />
       {rowCount === 0 ? (
         <div className="ov-lb-empty">Waiting for standings</div>
-      ) : view.multiClass ? (
-        <DataTable<DriverRow> {...common} sections={sections} />
       ) : (
-        <DataTable<DriverRow> {...common} rows={view.sections[0]?.rows ?? []} />
+        <DataTable<DriverRow> {...common} sections={sections} />
       )}
     </div>
   );

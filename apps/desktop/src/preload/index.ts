@@ -107,10 +107,25 @@ const api: OverlayApi = {
     onStatus: (callback) => subscribe(IPC.telemetryStatusChanged, callback),
     onSourceChanged: (callback) => subscribe(IPC.telemetrySourceChanged, callback),
   },
+  updates: {
+    get: () => ipcRenderer.invoke(IPC.updatesGet),
+    check: () => ipcRenderer.invoke(IPC.updatesCheck),
+    restartToUpdate: () => ipcRenderer.invoke(IPC.updatesRestart),
+    setAllowPrerelease: (on) => ipcRenderer.invoke(IPC.updatesSetPrerelease, on),
+    onChanged: (callback) => subscribe(IPC.updatesChanged, callback),
+  },
   layouts: {
     get: () => ipcRenderer.invoke(IPC.layoutsGet),
     activate: (id) => ipcRenderer.invoke(IPC.layoutsActivate, id),
-    create: () => ipcRenderer.invoke(IPC.layoutsCreate),
+    create: (match, name) => ipcRenderer.invoke(IPC.layoutsCreate, match, name),
+    editBegin: (id) => ipcRenderer.invoke(IPC.layoutsEditBegin, id),
+    editEnd: (keep) => ipcRenderer.invoke(IPC.layoutsEditEnd, keep),
+    updateSettings: (target, instanceId, patch) =>
+      ipcRenderer.invoke(IPC.layoutsUpdateSettings, target, instanceId, patch),
+    copySettings: (instanceId, layoutIds, shared) =>
+      ipcRenderer.invoke(IPC.layoutsCopySettings, instanceId, layoutIds, shared),
+    setOwnSettings: (id, instanceId, on) =>
+      ipcRenderer.invoke(IPC.layoutsSetOwnSettings, id, instanceId, on),
     duplicate: (id) => ipcRenderer.invoke(IPC.layoutsDuplicate, id),
     rename: (id, name) => ipcRenderer.invoke(IPC.layoutsRename, id, name),
     remove: (id) => ipcRenderer.invoke(IPC.layoutsRemove, id),
