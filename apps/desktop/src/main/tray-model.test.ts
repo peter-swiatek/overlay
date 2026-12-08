@@ -155,17 +155,25 @@ describe("overlay state items", () => {
 
   it("opens the window and shows the Visible and Locked checkboxes from the state", () => {
     const items = buildOverlayStateItems(
-      { overlaysVisible: true, overlaysLocked: false },
+      { overlaysVisible: true, overlaysLocked: false, lockKey: "Control+Shift+F10" },
       actions(),
     );
     expect(items.map((i) => i.label)).toEqual([
       "Open Overlay",
       "Overlays visible",
-      "Overlays locked (Ctrl+Shift+F10)",
+      "Overlays locked (Ctrl + Shift + F10)",
     ]);
     expect(items[0]?.type).toBeUndefined();
     expect(items[1]).toMatchObject({ type: "checkbox", checked: true });
     expect(items[2]).toMatchObject({ type: "checkbox", checked: false });
+  });
+
+  it("shows the current lock / unlock key, or none when it is unbound", () => {
+    const label = (lockKey?: string): string | undefined =>
+      buildOverlayStateItems({ overlaysVisible: true, overlaysLocked: true, lockKey }, actions())[2]
+        ?.label;
+    expect(label("Alt+Shift+PageDown")).toBe("Overlays locked (Alt + Shift + PgDn)");
+    expect(label(undefined)).toBe("Overlays locked");
   });
 
   it("reflects the opposite state", () => {

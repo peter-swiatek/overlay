@@ -1,11 +1,11 @@
 import type { OverlayManifest, SettingField } from "../contract";
 // Pure files only: the desktop main process type-checks manifests without JSX.
 import { DRIVER_FIELD_IDS, driverFields, type DriverFieldId } from "../shared/fields";
+import { DRIVER_TAGS_TABLE_FIELD } from "../shared/driver-tags";
 import { HEADER_FIELD_OPTIONS } from "../shared/info";
 import { TABLE_OPTION_FIELDS } from "../shared/options";
 
-// Not yet (no data or asset in the app): driver tag (needs a tagged-drivers list), manufacturer
-// logo (needs a logo set and a car-to-make table), driver indicator (not defined by the design
+// Not yet (no data or asset in the app): driver indicator (not defined by the design
 // hand-off), and the overall car count with the helmet in the header strip (strip values are text).
 // The projected iRating change already shows in the iRating pill.
 const LEADERBOARD_DEFAULT_VISIBLE: readonly DriverFieldId[] = [
@@ -60,6 +60,7 @@ export const leaderboardManifest: OverlayManifest = {
       help: "Wide iRating pill with the projected change right-aligned.",
       sims: ["iracing"],
     },
+    DRIVER_TAGS_TABLE_FIELD,
     {
       key: "show-all",
       label: "Show all drivers",

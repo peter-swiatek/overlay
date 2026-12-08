@@ -197,6 +197,7 @@ const SAMPLE_ROW: DriverRow = {
   carIdx: 0,
   isFocus: false,
   driverName: null,
+  driverId: null,
   teamName: null,
   carNumber: null,
   make: null,

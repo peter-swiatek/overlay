@@ -15,6 +15,8 @@ export interface AppSettings {
     minimiseOnConnect: boolean;
     /** The Overlays page welcome card was dismissed. */
     welcomeDismissed: boolean;
+    /** Sounds muted (the "Mute / unmute sounds" hotkey); read by the sounds feature. */
+    soundsMuted: boolean;
   };
   /** Small one-off UI flags. */
   ui: {
@@ -52,6 +54,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     closeAction: "tray",
     minimiseOnConnect: false,
     welcomeDismissed: false,
+    soundsMuted: false,
   },
   ui: { trayNoticeShown: false },
   performance: { telemetryRateHz: 60, livePositions: true, reduceVisualEffects: false },

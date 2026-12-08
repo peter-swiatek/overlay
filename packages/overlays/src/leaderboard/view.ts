@@ -33,7 +33,28 @@ export type LeaderboardViewOptions = DriversAround & {
   livePositions: boolean;
   gapDecimals: Decimals;
   lapDecimals: Decimals;
+  /** The "Cycle Leaderboard class" hotkey's step (see `classFilterAt`); 0 or absent: no override. */
+  classStep?: number;
 };
+
+/**
+ * Which classes the hotkey shows: null keeps the overlay's own options, "all" lists every driver
+ * of every class, a class key lists every driver of that class only.
+ */
+export type ClassFilter = null | { kind: "all" } | { kind: "class"; classKey: string };
+
+/**
+ * The class filter at hotkey step `step`: the cycle is the overlay's own options, all classes,
+ * then each class of the session in turn (in `classKeys` order), then back to the start.
+ */
+export function classFilterAt(step: number, classKeys: readonly string[]): ClassFilter {
+  const length = classKeys.length + 2;
+  const at = ((Math.trunc(step) % length) + length) % length;
+  if (at === 0) return null;
+  if (at === 1) return { kind: "all" };
+  const classKey = classKeys[at - 2];
+  return classKey === undefined ? null : { kind: "class", classKey };
+}
 
 function nullLast(a: number | null, b: number | null, descending = false): number {
   if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
@@ -90,17 +111,23 @@ export function leaderboardView(
   }
   const multiClass = classes.size > 1;
   const anyFocus = rows.some((r) => r.isFocus);
+  // Sorted keys, so the hotkey's cycle order does not follow the race order of the class leaders.
+  const filter = options.classStep
+    ? classFilterAt(options.classStep, [...classes.keys()].sort())
+    : null;
+  const around: DriversAround = filter === null ? options : { ...options, showAll: true };
 
   const sections: LeaderboardSection[] = [];
   const afterGap: number[] = [];
   for (const [key, members] of classes) {
+    if (filter?.kind === "class" && filter.classKey !== key) continue;
     const ordered = members.sort(
       (a, b) =>
         nullLast(a.position, b.position) || (rank.get(a.carIdx) ?? 0) - (rank.get(b.carIdx) ?? 0),
     );
     const focusIndex = ordered.findIndex((r) => r.isFocus);
     // Without a focus car (spectating) every class gets its top "my class" rows.
-    const shown = pickRows(ordered, focusIndex >= 0 || !anyFocus, focusIndex, options);
+    const shown = pickRows(ordered, focusIndex >= 0 || !anyFocus, focusIndex, around);
     if (shown.length === 0) continue;
     let previous = -1;
     for (const row of shown) {

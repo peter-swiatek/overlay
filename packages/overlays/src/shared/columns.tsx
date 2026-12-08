@@ -29,6 +29,8 @@ import {
   type DriverFieldId,
   type IRatingSize,
 } from "./fields";
+import { DriverTagBadge } from "./DriverTagBadge";
+import type { ResolvedDriverTag } from "./driver-tags";
 import { DARK_ROWS, type RowTones } from "./make-logos";
 import { MakeBadge, NationalityFlag } from "./MakeBadge";
 import type { DriverRow } from "./rows";
@@ -65,6 +67,11 @@ export interface DriverColumnContext {
   rowTones?: RowTones;
   /** Driver name in the muted text colour while the car is not out on track (row.outOnTrack). Default false. */
   muteOffTrackName?: boolean;
+  /**
+   * The driver tag badge after the name (in the name column, truncating with it): the row's tag,
+   * or null for none. Absent: no badges.
+   */
+  driverTag?: (row: DriverRow) => ResolvedDriverTag | null;
 }
 
 const NONE = "--";
@@ -153,6 +160,8 @@ export function driverColumns(ctx: DriverColumnContext): TableColumn<DriverRow>[
       let badge: FlagBadgeKind | null = null;
       if (ctx.inlineFlagBadge === true && r.badge !== null) badge = r.badge;
       else if (ctx.inlinePitBadge === true && r.onPitRoad) badge = "pit";
+      const tag = ctx.driverTag?.(r) ?? null;
+      const tagBadge = tag === null ? null : <DriverTagBadge tag={tag} />;
       if (ctx.nameDisplay === "team-over-driver") {
         const { top, bottom } = stackedNames(r.driverName, r.teamName, ctx.nameFormat);
         return (
@@ -163,16 +172,18 @@ export function driverColumns(ctx: DriverColumnContext): TableColumn<DriverRow>[
                 <span className="ov-cell-text ov-name-stack__bottom">{bottom}</span>
               )}
             </span>
+            {tagBadge}
             {badge === null ? null : <FlagBadge kind={badge} />}
           </>
         );
       }
       const name = formatNameDisplay(r.driverName, r.teamName, ctx.nameDisplay, ctx.nameFormat);
       const text = name === "" ? NONE : name;
-      if (badge === null && !muted) return text;
+      if (badge === null && tagBadge === null && !muted) return text;
       return (
         <>
           <span className={muted ? "ov-cell-text ov-name--off-track" : "ov-cell-text"}>{text}</span>
+          {tagBadge}
           {badge === null ? null : <FlagBadge kind={badge} />}
         </>
       );

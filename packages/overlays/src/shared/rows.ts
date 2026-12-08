@@ -14,6 +14,8 @@ export interface DriverRow {
   /** The focus car (playerCarIdx, else focusCarIdx). */
   isFocus: boolean;
   driverName: string | null;
+  /** iRacing member id (Car.driverId); null elsewhere. Matches driver tags. */
+  driverId: number | null;
   teamName: string | null;
   carNumber: string | null;
   /** Manufacturer id (Car.make); null when unknown. */
@@ -156,6 +158,7 @@ function buildRow(
     carIdx: car.carIdx,
     isFocus,
     driverName: car.driverName,
+    driverId: car.driverId ?? null,
     teamName: car.teamName,
     carNumber: car.carNumber,
     make: car.make,

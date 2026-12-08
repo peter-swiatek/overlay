@@ -130,17 +130,25 @@ export function scaleSize(size: Size, scalePct: number): Size {
   };
 }
 
-/** First-use bounds: the primary work area's origin plus the manifest offset, size scaled. */
+/**
+ * First-use bounds: the primary work area's origin plus the manifest offset (centred across the
+ * work area for `defaultCentred`), size scaled.
+ */
 export function defaultBounds(
   manifest: OverlayManifest,
   scalePct: number,
   primaryWorkArea: Bounds,
 ): Bounds {
+  const size = scaleSize(manifest.defaultSize, scalePct);
   return placeInWorkArea(
     {
-      x: primaryWorkArea.x + manifest.defaultPosition.x,
+      x:
+        primaryWorkArea.x +
+        (manifest.defaultCentred === true
+          ? Math.round((primaryWorkArea.width - size.width) / 2)
+          : manifest.defaultPosition.x),
       y: primaryWorkArea.y + manifest.defaultPosition.y,
-      ...scaleSize(manifest.defaultSize, scalePct),
+      ...size,
     },
     primaryWorkArea,
     scaleSize(manifest.minSize, scalePct),

@@ -10,7 +10,11 @@ import {
   driverColumns,
   driverRowStyle,
   fieldsForSim,
+  readDriverTagsMode,
   readTableOptions,
+  useDriverTagLookup,
+  withTagClass,
+  withTagColour,
 } from "../shared";
 import { fitColumnsFor } from "../shared/table-fit";
 import { ChProbe, useFittedFields } from "../shared/useFittedFields";
@@ -55,6 +59,7 @@ export function BattleBoxOverlay({ settings }: OverlayProps) {
   const showStrips = optionBoolean(settings, "sector-strips");
   const rowLabels = optionBoolean(settings, "row-labels");
   const iRatingChange = optionBoolean(settings, "irating-change");
+  const tagsMode = readDriverTagsMode(settings);
   const previous = useRef<readonly BattleRow[]>([]);
   const { prefs, livePositions, combinedLicencePill } = runtime;
   const { gapDecimals, lapDecimals } = table;
@@ -77,6 +82,8 @@ export function BattleBoxOverlay({ settings }: OverlayProps) {
   const shown = (id: string): boolean => fit.fields.some((f) => f.id === id && f.visible);
   const inlineFlagBadge = !shown("flag");
   const inlinePitBadge = !shown("pit-lane");
+  const tagOf = useDriverTagLookup(tagsMode !== "off", sim);
+  const badgeTag = tagsMode === "bar-badge" ? tagOf : null;
 
   const columns = useMemo((): TableColumn<BattleRow>[] => {
     const base = driverColumns({
@@ -92,6 +99,7 @@ export function BattleBoxOverlay({ settings }: OverlayProps) {
       inlineFlagBadge,
       inlinePitBadge,
       pitInLastLap: false,
+      ...(badgeTag === null ? {} : { driverTag: badgeTag }),
     });
     return base.map((column): TableColumn<BattleRow> => {
       if (column.id === "interval") {
@@ -123,6 +131,7 @@ export function BattleBoxOverlay({ settings }: OverlayProps) {
     iRatingChange,
     inlineFlagBadge,
     inlinePitBadge,
+    badgeTag,
   ]);
 
   const { aheadSectors, behindSectors } = view;
@@ -153,7 +162,12 @@ export function BattleBoxOverlay({ settings }: OverlayProps) {
           showHeader={rowLabels}
           isOwnRow={(r) => r.isFocus}
           isYellowRow={(r) => r.yellow}
-          rowStyle={driverRowStyle}
+          rowStyle={
+            tagOf === null ? driverRowStyle : (r) => withTagColour(driverRowStyle(r), tagOf(r))
+          }
+          {...(tagOf === null
+            ? {}
+            : { rowClassName: (r: BattleRow) => withTagClass(undefined, tagOf(r)) })}
           rowAfter={rowAfter}
         />
       )}

@@ -119,6 +119,11 @@ export interface OverlayManifest {
   minSize: Size;
   /** First-use position relative to the primary display's work area. */
   defaultPosition: { x: number; y: number };
+  /**
+   * First use: centred across the primary display's work area instead of at defaultPosition.x
+   * (the Engineer message sits top centre on any screen size). Default false.
+   */
+  defaultCentred?: boolean;
   /** Table-style overlays get Row opacity, column order and column widths in their common settings. */
   table: boolean;
   /** Visible fields (columns for table overlays) in default order. */

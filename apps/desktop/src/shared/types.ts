@@ -15,8 +15,24 @@ import type {
 import type { TableMetrics } from "@overlay/ui/fit";
 import type { AppSettings, AppSettingsPatch } from "./app-settings-types";
 import type { CaptureSettings, CaptureStatus } from "./capture-types";
+import type {
+  ButtonBinding,
+  HotkeyBindingPatch,
+  HotkeyCapture,
+  HotkeysView,
+} from "./hotkeys-types";
+import type { DriverTagMap } from "@overlay/overlays/driver-tags";
+import type {
+  DriverTagsConfig,
+  DriverTagsImportResult,
+  SessionDriver,
+  TaggedDriver,
+} from "./driver-tags-types";
 import type { LayoutMatch, LayoutsState } from "./layout-types";
+import type { MqttGroupSettings, MqttGroupId, MqttTestResult, MqttView } from "./mqtt-types";
 import type { PerfCheckOutcome, PerfProgress } from "./perf-types";
+import type { ScenePlacement, StreamingView } from "./streaming-types";
+import type { EngineerMessage } from "@overlay/overlays/engineer";
 import type { TelemetryEvent, TelemetrySourceChoice, TelemetrySourceView } from "./telemetry-types";
 
 export type { TableMetrics };
@@ -214,6 +230,84 @@ export const IPC = {
   updatesChanged: "updates:changed",
   /** Main to the main window: carries the new `LayoutsState`. */
   layoutsChanged: "layouts:changed",
+  /** Main window only: returns `HotkeysView`. */
+  hotkeysGet: "hotkeys:get",
+  hotkeysSetEnabled: "hotkeys:set-enabled",
+  /** Main window only: (action id, `HotkeyBindingPatch`); returns `HotkeysView`. */
+  hotkeysSetBinding: "hotkeys:set-binding",
+  /** Main window only: adds or removes a "show / hide one overlay" row (takes an instance id). */
+  hotkeysAddOverlay: "hotkeys:add-overlay",
+  hotkeysRemoveOverlay: "hotkeys:remove-overlay",
+  /** Main window to main: (page open, `HotkeyCapture`); hotkeys pause while it captures. */
+  hotkeysPageState: "hotkeys:page-state",
+  /** Main to the main window: carries the new `HotkeysView`. */
+  hotkeysChanged: "hotkeys:changed",
+  /** Main to the main window: the `ButtonBinding` pressed while capturing a button. */
+  hotkeysButtonCaptured: "hotkeys:button-captured",
+  /** Button window to main: (Gamepad.id, button index), once per press. */
+  gamepadButton: "gamepad:button",
+  /** Button window to main: the connected devices' Gamepad.id strings, when they change. */
+  gamepadDevices: "gamepad:devices",
+  /** Overlay windows: the Leaderboard class step the hotkey has reached (see `classFilterAt`). */
+  leaderboardClassGet: "leaderboard:class-get",
+  /** Main to the Leaderboard windows: carries the new class step. */
+  leaderboardClassChanged: "leaderboard:class-changed",
+  /** Main window only: returns `StreamingView`. */
+  streamingGet: "streaming:get",
+  streamingSetEnabled: "streaming:set-enabled",
+  streamingSetPort: "streaming:set-port",
+  streamingSetAllowLan: "streaming:set-allow-lan",
+  /** Main window only: the Engineer page's messages to the driver on or off. */
+  streamingSetEngineerMessages: "streaming:set-engineer-messages",
+  /** Overlay windows: the engineer's message showing now (`EngineerMessage | null`). */
+  engineerMessageGet: "engineer:message-get",
+  /** Main to overlay windows: the message showing now changed. */
+  engineerMessageChanged: "engineer:message-changed",
+  /** Main window only: adds a scene; returns `StreamingView`. */
+  streamingAddScene: "streaming:add-scene",
+  streamingRenameScene: "streaming:rename-scene",
+  streamingRemoveScene: "streaming:remove-scene",
+  /** Main window only: (scene id, width, height). */
+  streamingSetSceneSize: "streaming:set-scene-size",
+  /** Main window only: (scene id, on) follows the in-sim layout. */
+  streamingSetSceneFollow: "streaming:set-scene-follow",
+  /** Main window only: (scene id, `ScenePlacement[]`) from the scene editor. */
+  streamingSetSceneItems: "streaming:set-scene-items",
+  /** Main to the main window: carries the new `StreamingView`. */
+  streamingChanged: "streaming:changed",
+  /** Main window only: returns `MqttView` (never the password). */
+  mqttGet: "mqtt:get",
+  mqttSetEnabled: "mqtt:set-enabled",
+  mqttSetUrl: "mqtt:set-url",
+  mqttSetUsername: "mqtt:set-username",
+  /** Main window only: (password); "" clears it. Write-only: it is never sent back. */
+  mqttSetPassword: "mqtt:set-password",
+  mqttSetTopicPrefix: "mqtt:set-topic-prefix",
+  mqttSetDiscovery: "mqtt:set-discovery",
+  /** Main window only: (group id, { enabled?, rateHz? }). */
+  mqttSetGroup: "mqtt:set-group",
+  /** Main window only: (broker URL) one connection attempt; returns `MqttTestResult`. */
+  mqttTest: "mqtt:test",
+  /** Main to the main window: carries the new `MqttView`. */
+  mqttChanged: "mqtt:changed",
+  // Driver tags.
+  /** Overlay windows and the main window: the `DriverTagMap` the overlays resolve tags from. */
+  driverTagsMapGet: "driver-tags:map-get",
+  /** Main to every window: carries the new `DriverTagMap`. */
+  driverTagsMapChanged: "driver-tags:map-changed",
+  /** Main window only: returns `DriverTagsConfig`; the writes below return it too. */
+  driverTagsGet: "driver-tags:get",
+  driverTagsSaveTag: "driver-tags:save-tag",
+  driverTagsRemoveTag: "driver-tags:remove-tag",
+  driverTagsSetDriver: "driver-tags:set-driver",
+  driverTagsRemoveDriver: "driver-tags:remove-driver",
+  /** Main window only: a file dialog; returns `DriverTagsImportResult`, or null when cancelled. */
+  driverTagsImport: "driver-tags:import",
+  driverTagsExport: "driver-tags:export",
+  /** Main window only: the drivers of the current session (`SessionDriver[]`). */
+  driverTagsSession: "driver-tags:session",
+  /** Main to the main window: carries the new `DriverTagsConfig`. */
+  driverTagsChanged: "driver-tags:changed",
 } as const;
 
 /** The whole surface exposed to renderers through contextBridge. */
@@ -343,6 +437,83 @@ export interface OverlayApi {
     restartToUpdate(): Promise<void>;
     setAllowPrerelease(on: boolean): Promise<UpdateView>;
     onChanged(callback: (view: UpdateView) => void): () => void;
+  };
+  /** Main window only: the Hotkeys page. Each call returns the new view. */
+  hotkeys: {
+    get(): Promise<HotkeysView>;
+    setEnabled(on: boolean): Promise<HotkeysView>;
+    setBinding(actionId: string, patch: HotkeyBindingPatch): Promise<HotkeysView>;
+    addOverlay(instanceId: string): Promise<HotkeysView>;
+    removeOverlay(instanceId: string): Promise<HotkeysView>;
+    /** Tells main the page is open and what it captures; hotkeys pause while it captures. */
+    setPageState(open: boolean, capture: HotkeyCapture): void;
+    onChanged(callback: (view: HotkeysView) => void): () => void;
+    /** While capturing a button: the next press on any device. */
+    onButtonCaptured(callback: (button: ButtonBinding) => void): () => void;
+  };
+  /** The button window only: reports presses and the connected devices. */
+  gamepad: {
+    reportButton(deviceId: string, button: number): void;
+    reportDevices(deviceIds: string[]): void;
+  };
+  /** Overlay windows: the race engineer's message showing now (the Engineer message overlay). */
+  engineerMessage: {
+    get(): Promise<EngineerMessage | null>;
+    onChanged(callback: (message: EngineerMessage | null) => void): () => void;
+  };
+  /** Leaderboard overlay windows: the class step of the "Cycle Leaderboard class" hotkey. */
+  leaderboardClass: {
+    get(): Promise<number>;
+    onChanged(callback: (step: number) => void): () => void;
+  };
+  /** Main window only: the Streaming (OBS browser sources) page. Each call returns the new view. */
+  streaming: {
+    get(): Promise<StreamingView>;
+    setEnabled(on: boolean): Promise<StreamingView>;
+    setPort(port: number): Promise<StreamingView>;
+    setAllowLan(on: boolean): Promise<StreamingView>;
+    setEngineerMessages(on: boolean): Promise<StreamingView>;
+    addScene(): Promise<StreamingView>;
+    renameScene(id: string, name: string): Promise<StreamingView>;
+    removeScene(id: string): Promise<StreamingView>;
+    setSceneSize(id: string, width: number, height: number): Promise<StreamingView>;
+    setSceneFollow(id: string, on: boolean): Promise<StreamingView>;
+    setSceneItems(id: string, items: ScenePlacement[]): Promise<StreamingView>;
+    onChanged(callback: (view: StreamingView) => void): () => void;
+  };
+  /** Main window only: the MQTT page. Each change returns the new view. */
+  mqtt: {
+    get(): Promise<MqttView>;
+    setEnabled(on: boolean): Promise<MqttView>;
+    setUrl(url: string): Promise<MqttView>;
+    setUsername(name: string): Promise<MqttView>;
+    /** Write-only; "" clears it. */
+    setPassword(password: string): Promise<MqttView>;
+    setTopicPrefix(prefix: string): Promise<MqttView>;
+    setDiscovery(on: boolean): Promise<MqttView>;
+    setGroup(id: MqttGroupId, patch: Partial<MqttGroupSettings>): Promise<MqttView>;
+    test(url: string): Promise<MqttTestResult>;
+    onChanged(callback: (view: MqttView) => void): () => void;
+  };
+  /**
+   * Driver tags. Overlay windows read the lookup (`getMap`, `onMapChanged`); the rest is the
+   * main window's Driver tags page, each write returning the new config.
+   */
+  driverTags: {
+    getMap(): Promise<DriverTagMap>;
+    onMapChanged(callback: (map: DriverTagMap) => void): () => void;
+    get(): Promise<DriverTagsConfig>;
+    /** Adds a tag (no id) or renames / recolours one. */
+    saveTag(tag: { id?: string; name: string; colour: string }): Promise<DriverTagsConfig>;
+    /** Deletes the tag and untags its drivers. */
+    removeTag(id: string): Promise<DriverTagsConfig>;
+    /** Tags a driver or changes a tagged driver (matched by sim and key). */
+    setDriver(driver: TaggedDriver): Promise<DriverTagsConfig>;
+    removeDriver(sim: TaggedDriver["sim"], key: string): Promise<DriverTagsConfig>;
+    importFile(): Promise<DriverTagsImportResult | null>;
+    exportFile(): Promise<boolean>;
+    sessionDrivers(): Promise<SessionDriver[]>;
+    onChanged(callback: (config: DriverTagsConfig) => void): () => void;
   };
   restartApp(): Promise<void>;
   /** Main window only: quits the app. */
