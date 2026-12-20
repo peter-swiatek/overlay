@@ -143,6 +143,9 @@ const CELL_CLASS: Partial<Record<DriverFieldId, string>> = {
 };
 
 /** One TableColumn per DriverFieldId, in DRIVER_FIELD_IDS order. Callers pass them all to DataTable; FieldConfig picks and orders. */
+/** Extra width of the combined SR/IR tag for its safety-rating block. */
+const COMBINED_SR_CHARS = 4.5;
+
 export function driverColumns(ctx: DriverColumnContext): TableColumn<DriverRow>[] {
   const tones = ctx.rowTones ?? DARK_ROWS;
   const renderers: Record<DriverFieldId, (row: DriverRow) => ReactNode> = {
@@ -259,7 +262,10 @@ export function driverColumns(ctx: DriverColumnContext): TableColumn<DriverRow>[
       align: layout.align,
       grow: layout.grow,
       cellClassName: CELL_CLASS[id],
-      chars: fixedIRating && id === "irating" ? IRATING_CHARS[size] : (field?.chars ?? 6),
+      chars:
+        (fixedIRating && id === "irating" ? IRATING_CHARS[size] : (field?.chars ?? 6)) +
+        // The combined tag also carries the safety rating ("4.99") on the licence colour.
+        (ctx.combinedLicencePill && id === "irating" ? COMBINED_SR_CHARS : 0),
       minChars: minCharsFor(id),
       dropPriority: field?.dropPriority,
       defaultWidthPct: field?.defaultWidthPct ?? 8,

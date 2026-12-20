@@ -41,15 +41,11 @@ export function IRatingPill({
    */
   size?: IRatingPillSize;
 }): JSX.Element {
-  const { licenceClass } = parseLicence(licence ?? null);
-  const tone =
-    tinted && licenceClass !== null
-      ? ` ov-pill--ir-tinted ov-tone--${licenceClass === "P" ? "pro" : licenceClass.toLowerCase()}`
-      : "";
+  const { licenceClass, safetyRating } = parseLicence(licence ?? null);
   const rounded = change === null || change === undefined ? 0 : Math.round(change);
   const showDelta = Number.isFinite(rounded) && rounded !== 0;
-  return (
-    <span className={`ov-pill ov-pill--ir${size === "auto" ? "" : ` ov-pill--ir-${size}`}${tone}`}>
+  const chip = (
+    <span className={`ov-pill ov-pill--ir${size === "auto" ? "" : ` ov-pill--ir-${size}`}`}>
       <span className="ov-ir-val">{formatIRating(iRating)}</span>
       {size === "wide" ? (
         <span
@@ -71,6 +67,19 @@ export function IRatingPill({
           </span>
         )
       )}
+    </span>
+  );
+  if (!tinted || licenceClass === null) return chip;
+  // Combined SR/IR: the safety rating on the licence colour, joined to the iRating tag.
+  const tone = licenceClass === "P" ? "pro" : licenceClass.toLowerCase();
+  const sr = safetyRating === null ? licenceClass : safetyRating.toFixed(2);
+  return (
+    <span
+      className={`ov-pill-pair ov-pill--ir-tinted ov-tone--${tone}`}
+      aria-label={`Licence ${licenceClass} ${sr}`}
+    >
+      <span className="ov-pair-sr">{sr}</span>
+      {chip}
     </span>
   );
 }

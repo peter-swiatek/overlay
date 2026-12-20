@@ -68,20 +68,19 @@ describe("pills", () => {
     const unknown = renderToStaticMarkup(<LicencePill licence={null} />);
     expect(unknown).toBe('<span class="ov-pill ov-pill--plain">--</span>');
   });
-  it("draws licence chips as rounded glass chips with a licence-colour gradient", () => {
+  it("draws licence and iRating tags as slanted parallelograms", () => {
     for (const l of ["a", "b", "c", "d", "r"]) {
       expect(css).toContain(`--lic-color: var(--ov-locked-licence-${l})`);
     }
-    // Pro's locked colour is near-black, so its chip uses a light grey tint.
-    expect(css).toMatch(/\.ov-pill--lic-pro,\s*\.ov-tone--pro\s*\{\s*--lic-color: #9aa3b2;/);
-    expect(css).toContain("color-mix(in srgb, var(--lic-color) 60%, transparent)");
-    expect(css).toContain("border-radius: 5px");
-  });
-  it("draws the iRating chip bright with black text", () => {
-    const rule = /\.ov-pill--ir \{[^}]*\}/.exec(css)?.[0] ?? "";
-    expect(rule).toContain("linear-gradient(90deg, #ffffff, #d7dde7)");
-    expect(rule).toContain("color: #0b0d12");
-    expect(rule).not.toContain("999px");
+    // Pro's locked colour is near-black, so its tag uses a slate fill.
+    expect(css).toMatch(/\.ov-pill--lic-pro,\s*\.ov-tone--pro\s*\{\s*--lic-color: #4b5563;/);
+    expect(css).toContain(
+      "clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%)",
+    );
+    const ir = /\.ov-pill--ir \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(ir).toContain("background: #f4f6fa");
+    expect(ir).toContain("color: #0b0d12");
+    expect(ir).not.toContain("999px");
   });
   it("draws flag badges as 3px rounded rectangles, not pills", () => {
     const rule = /\.ov-badge-flag \{[^}]*\}/.exec(css)?.[0] ?? "";
@@ -93,6 +92,7 @@ describe("pills", () => {
     expect(tinted).toContain("1.6k");
     expect(tinted).toContain("ov-pill--ir-tinted");
     expect(tinted).toContain("ov-tone--c");
+    expect(tinted).toContain('<span class="ov-pair-sr">2.00</span>');
     const plain = renderToStaticMarkup(
       <IRatingPill iRating={980} licence="C 2.00" tinted={false} />,
     );

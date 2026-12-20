@@ -21,25 +21,31 @@
   text-box: trim-both cap alphabetic;
 }
 
-/* Licence chip: a rounded glass chip tinted by a licence-colour gradient, strong on the left and
-   fading to the right. Letter and safety rating in white. */
+/* Licence tag: a slanted parallelogram filled with the licence colour, letter and safety rating
+   in white (dark on the yellow and orange licences). */
 .ov-pill--lic-a,
 .ov-pill--lic-b,
 .ov-pill--lic-c,
 .ov-pill--lic-d,
 .ov-pill--lic-r,
-.ov-pill--lic-pro {
-  gap: 0.4em;
+.ov-pill--lic-pro,
+.ov-pair-sr {
+  /* Same angle as the class header tab: 0.205 of the height (table.css). */
+  --slant: calc(1.45em * 0.205);
+  gap: 0.3em;
   height: 1.45em;
-  padding: 0 0.5em;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 5px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--lic-color) 60%, transparent),
-    color-mix(in srgb, var(--lic-color) 8%, transparent)
-  );
+  padding: 0 calc(var(--slant) + 0.3em);
+  border-radius: 0;
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+  background: var(--lic-color);
   color: #ffffff;
+}
+
+.ov-pill--lic-c,
+.ov-pill--lic-d,
+.ov-tone--c .ov-pair-sr,
+.ov-tone--d .ov-pair-sr {
+  color: #0b0d12;
 }
 
 .ov-pill--lic-a,
@@ -62,10 +68,10 @@
 .ov-tone--r {
   --lic-color: var(--ov-locked-licence-r);
 }
-/* The Pro colour is near-black: a light grey tint reads on a dark overlay where it would vanish. */
+/* The Pro colour is near-black and would vanish on a dark overlay: a slate fill instead. */
 .ov-pill--lic-pro,
 .ov-tone--pro {
-  --lic-color: #9aa3b2;
+  --lic-color: #4b5563;
 }
 
 .ov-lic-ltr,
@@ -87,15 +93,17 @@
   font-weight: 700;
 }
 
-/* iRating chip: bright white-to-light-grey gradient with black text; optional projected change with
+/* iRating tag: the same slanted shape, bright white with black text; optional projected change with
    a direction triangle. */
 .ov-pill--ir {
-  gap: 0.4em;
+  /* Same angle as the class header tab: 0.205 of the height (table.css). */
+  --slant: calc(1.45em * 0.205);
+  gap: 0.3em;
   height: 1.45em;
-  padding: 0 0.5em;
-  border: 1px solid rgba(255, 255, 255, 0.33);
-  border-radius: 5px;
-  background: linear-gradient(90deg, #ffffff, #d7dde7);
+  padding: 0 calc(var(--slant) + 0.3em);
+  border-radius: 0;
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+  background: #f4f6fa;
   color: #0b0d12;
   font-weight: 800;
 }
@@ -105,16 +113,16 @@
   font-weight: 800;
 }
 
-/* Fixed sizes: the chip never resizes with the value or the change (tabular numerals). */
+/* Fixed sizes: the tag never resizes with the value or the change (tabular numerals). */
 .ov-pill--ir-narrow {
-  width: 4.2em;
+  width: 4.6em;
   padding: 0;
 }
 
 /* Just fits "10.4k" plus a 3-digit change; the change block keeps its width when empty. */
 .ov-pill--ir-wide {
-  width: 6.2em;
-  padding: 0 0.4em;
+  width: 6.8em;
+  padding: 0 calc(var(--slant) + 0.2em);
   gap: 0;
   justify-content: space-between;
 }
@@ -129,19 +137,32 @@
   justify-content: flex-end;
 }
 
-/* Combined licence chip: the licence gradient of the safety-rating chip replaces the bright body. */
-.ov-pill--ir-tinted {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--lic-color) 60%, transparent),
-    color-mix(in srgb, var(--lic-color) 8%, transparent)
-  );
-  color: #ffffff;
+/* Combined SR/IR: the safety rating on the licence colour, joined to the white iRating tag. The two
+   parallelograms overlap by the slant so their edges meet. */
+.ov-pill-pair {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  font-size: 0.82em;
+  white-space: nowrap;
 }
 
-.ov-pill--ir-tinted .ov-ir-val {
-  color: inherit;
+.ov-pill-pair > .ov-pill {
+  font-size: 1em;
+}
+
+.ov-pair-sr {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-sizing: border-box;
+  padding-top: 0.16em;
+}
+
+.ov-pill-pair > .ov-pill--ir {
+  margin-left: calc(-1 * var(--slant) + 1px);
 }
 
 .ov-ir-delta {
@@ -160,15 +181,6 @@
 
 .ov-ir-delta--down {
   color: #c21f1f;
-}
-
-/* On the dark licence gradient the bright gain / loss colours read. */
-.ov-pill--ir-tinted .ov-ir-delta--up {
-  color: var(--ov-locked-gain);
-}
-
-.ov-pill--ir-tinted .ov-ir-delta--down {
-  color: var(--ov-locked-loss);
 }
 
 .ov-ir-tri {

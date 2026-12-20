@@ -250,7 +250,8 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 0.5em) 100%, 0 100%);
+  /* Slant: 0.205 of the height (about 11.6 degrees), shared with the rating tags (pills.css). */
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--ov-row-height, 24px) * 0.205) 100%, 0 100%);
 }
 
 .ov-class-meta {
