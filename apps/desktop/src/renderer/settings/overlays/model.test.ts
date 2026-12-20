@@ -52,6 +52,36 @@ describe("listOverlays", () => {
     expect(ids(on.available)).toEqual(["b"]);
   });
 
+  it("lists the available overlays alphabetically, copies after their overlay", () => {
+    const z: OverlayManifest = {
+      ...testManifest,
+      id: "z",
+      title: "Weather",
+      defaultEnabled: false,
+    };
+    const y: OverlayManifest = {
+      ...testManifest,
+      id: "y",
+      title: "Battle Box",
+      defaultEnabled: false,
+    };
+    const x: OverlayManifest = {
+      ...testManifest,
+      id: "x",
+      title: "Relative",
+      defaultEnabled: false,
+    };
+    const off = { ...defaultInstanceSettings(x), enabled: false };
+    const { available } = listOverlays([z, y, x], { "x:10": off, "x:2": off }, false);
+    expect(available.map((e) => e.title)).toEqual([
+      "Battle Box",
+      "Relative",
+      "Relative 2",
+      "Relative 10",
+      "Weather",
+    ]);
+  });
+
   it("uses stored settings over defaults", () => {
     const all = { a: { ...defaultInstanceSettings(a), enabled: false } };
     expect(ids(listOverlays([a, b], all, false).available)).toEqual(["a", "b"]);
@@ -68,7 +98,7 @@ describe("listOverlays", () => {
     };
     const { active, available } = listOverlays([a, b], all, false);
     expect(ids(active)).toEqual(["a", "a:3", "b:2"]);
-    expect(ids(available)).toEqual(["a:2", "b"]);
+    expect(ids(available)).toEqual(["b", "a:2"]);
     expect(active.map((e) => e.title)).toEqual([a.title, "Behind", `${b.title} 2`]);
     expect(active.map((e) => e.added)).toEqual([false, true, true]);
     expect(overlayEntries([a, b], all, false).map((e) => e.id)).toEqual([
