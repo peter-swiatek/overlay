@@ -30,7 +30,8 @@
 .ov-pill--lic-r,
 .ov-pill--lic-pro,
 .ov-pair-sr {
-  --slant: 0.34em;
+  /* Same angle as the class header tab: 0.205 of the height (table.css). */
+  --slant: calc(1.45em * 0.205);
   gap: 0.3em;
   height: 1.45em;
   padding: 0 calc(var(--slant) + 0.3em);
@@ -95,7 +96,8 @@
 /* iRating tag: the same slanted shape, bright white with black text; optional projected change with
    a direction triangle. */
 .ov-pill--ir {
-  --slant: 0.34em;
+  /* Same angle as the class header tab: 0.205 of the height (table.css). */
+  --slant: calc(1.45em * 0.205);
   gap: 0.3em;
   height: 1.45em;
   padding: 0 calc(var(--slant) + 0.3em);
