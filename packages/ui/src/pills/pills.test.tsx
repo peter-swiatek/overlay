@@ -68,16 +68,20 @@ describe("pills", () => {
     const unknown = renderToStaticMarkup(<LicencePill licence={null} />);
     expect(unknown).toBe('<span class="ov-pill ov-pill--plain">--</span>');
   });
-  it("takes every licence colour, Pro included, from its locked variable", () => {
-    expect(css).toContain("--lic-color: var(--ov-locked-licence-pro)");
-    expect(css).not.toContain("#475569");
-    expect(css).toMatch(
-      /\.ov-pill--lic-c \.ov-lic-ltr,\s*\.ov-pill--lic-d \.ov-lic-ltr\s*\{\s*color: #0b0d12;/,
-    );
-    expect(css).toContain("padding-inline: 0.44em 0.34em");
-    expect(css).toContain("min-width: 1.62em");
-    expect(css).toContain("padding-inline: 0.4em 0.5em");
-    expect(css).not.toContain("0.62em");
+  it("draws licence chips as rounded glass chips with a licence-colour gradient", () => {
+    for (const l of ["a", "b", "c", "d", "r"]) {
+      expect(css).toContain(`--lic-color: var(--ov-locked-licence-${l})`);
+    }
+    // Pro's locked colour is near-black, so its chip uses a light grey tint.
+    expect(css).toMatch(/\.ov-pill--lic-pro,\s*\.ov-tone--pro\s*\{\s*--lic-color: #9aa3b2;/);
+    expect(css).toContain("color-mix(in srgb, var(--lic-color) 60%, transparent)");
+    expect(css).toContain("border-radius: 5px");
+  });
+  it("draws the iRating chip bright with black text", () => {
+    const rule = /\.ov-pill--ir \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toContain("linear-gradient(90deg, #ffffff, #d7dde7)");
+    expect(rule).toContain("color: #0b0d12");
+    expect(rule).not.toContain("999px");
   });
   it("draws flag badges as 3px rounded rectangles, not pills", () => {
     const rule = /\.ov-badge-flag \{[^}]*\}/.exec(css)?.[0] ?? "";
@@ -88,14 +92,13 @@ describe("pills", () => {
     const tinted = renderToStaticMarkup(<IRatingPill iRating={1550} licence="C 2.00" tinted />);
     expect(tinted).toContain("1.6k");
     expect(tinted).toContain("ov-pill--ir-tinted");
-    expect(tinted).toContain("var(--ov-locked-licence-c)");
-    expect(tinted).toContain("color:#000000");
+    expect(tinted).toContain("ov-tone--c");
     const plain = renderToStaticMarkup(
       <IRatingPill iRating={980} licence="C 2.00" tinted={false} />,
     );
     expect(plain).toContain('<span class="ov-ir-val">980</span>');
     expect(plain).toContain("ov-pill ov-pill--ir");
-    expect(plain).not.toContain("licence-c");
+    expect(plain).not.toContain("ov-tone--");
     expect(plain).not.toContain("ov-pill--ir-tinted");
     expect(renderToStaticMarkup(<IRatingPill iRating={980} tinted />)).not.toContain("tinted");
   });
@@ -115,7 +118,7 @@ describe("pills", () => {
       <IRatingPill iRating={2400} licence="A 3.0" tinted change={4} />,
     );
     expect(tintedUp).toContain("ov-ir-delta--up");
-    expect(tintedUp).toContain("var(--ov-locked-licence-a)");
+    expect(tintedUp).toContain("ov-tone--a");
   });
   it("renders fixed-size iRating pills", () => {
     const narrow = renderToStaticMarkup(

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { formatIRating, licenceColourVar, parseLicence } from "../format/licence";
-import { licenceTextColour, readableTextColour } from "./colour";
+import { formatIRating, parseLicence } from "../format/licence";
+import { readableTextColour } from "./colour";
 import { HELMET_PATH } from "./helmet";
 import "./pills.css";
 
@@ -42,17 +42,14 @@ export function IRatingPill({
   size?: IRatingPillSize;
 }): JSX.Element {
   const { licenceClass } = parseLicence(licence ?? null);
-  const style: CSSProperties | undefined =
+  const tone =
     tinted && licenceClass !== null
-      ? { background: licenceColourVar(licenceClass), color: licenceTextColour(licenceClass) }
-      : undefined;
+      ? ` ov-pill--ir-tinted ov-tone--${licenceClass === "P" ? "pro" : licenceClass.toLowerCase()}`
+      : "";
   const rounded = change === null || change === undefined ? 0 : Math.round(change);
   const showDelta = Number.isFinite(rounded) && rounded !== 0;
   return (
-    <span
-      className={`ov-pill ov-pill--ir${size === "auto" ? "" : ` ov-pill--ir-${size}`}${style ? " ov-pill--ir-tinted" : ""}`}
-      style={style}
-    >
+    <span className={`ov-pill ov-pill--ir${size === "auto" ? "" : ` ov-pill--ir-${size}`}${tone}`}>
       <span className="ov-ir-val">{formatIRating(iRating)}</span>
       {size === "wide" ? (
         <span

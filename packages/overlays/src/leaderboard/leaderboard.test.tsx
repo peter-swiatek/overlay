@@ -702,7 +702,7 @@ describe("Leaderboard combined safety & iRating", () => {
     expect(html).not.toContain("ov-pill--lic-");
     expect(html).toContain("ov-pill--ir-tinted");
     expect(html).toContain("1.7k");
-    expect(html).toContain("var(--ov-locked-licence-b)");
+    expect(html).toContain("ov-tone--b");
   });
 
   it("shows the SR/IR column when only the SR column was chosen", () => {
