@@ -120,21 +120,17 @@
 }
 
 /* Just fits "10.4k" plus a 3-digit change; the change block keeps its width when empty. */
+/* The value and the change sit together, centred in the fixed width (no wide gap between them
+   when the value is short). */
 .ov-pill--ir-wide {
-  width: 6.8em;
-  padding: 0 calc(var(--slant) + 0.2em);
-  gap: 0;
-  justify-content: space-between;
+  width: 6.5em;
+  padding: 0 calc(var(--slant) + 0.15em);
+  gap: 0.25em;
+  justify-content: center;
 }
 
-.ov-pill--ir-wide .ov-ir-val {
-  text-align: left;
-}
-
-.ov-ir-delta--fixed {
-  box-sizing: border-box;
-  width: 2.6em;
-  justify-content: flex-end;
+.ov-ir-delta--fixed:empty {
+  display: none;
 }
 
 /* Combined SR/IR: the safety rating on the licence colour, joined to the white iRating tag. The two
@@ -269,6 +265,35 @@
   font-size: 0.86em;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* Car number plate: a class-colour bar, a small gap, then a dark plate whose right edge angles off at
+   the class header tab's slant (0.205 of the height, table.css). The number takes the class colour
+   and is locked to Chakra Petch bold italic. */
+.ov-car-plate {
+  --plate-h: 1.3em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 2.9em;
+  height: var(--plate-h);
+  padding: 0 calc(var(--plate-h) * 0.205 + 0.3em) 0 calc(4px + 0.3em);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--plate-h) * 0.205) 100%, 0 100%);
+  background: linear-gradient(
+    90deg,
+    var(--class-color, var(--ov-text-muted)) 0 3px,
+    transparent 3px 5px,
+    rgba(5, 6, 8, 0.9) 5px
+  );
+  color: var(--class-color, var(--ov-text));
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 1.1em;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .ov-pill--plain {

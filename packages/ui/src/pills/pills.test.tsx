@@ -82,6 +82,16 @@ describe("pills", () => {
     expect(ir).toContain("color: #0b0d12");
     expect(ir).not.toContain("999px");
   });
+  it("draws the car number plate in the class colour, locked to Chakra Petch", () => {
+    expect(renderToStaticMarkup(<CarNumberBadge carNumber="16" variant="plate" />)).toBe(
+      '<span class="ov-car-plate">16</span>',
+    );
+    const rule = /\.ov-car-plate \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toContain('font-family: "Chakra Petch", sans-serif');
+    expect(rule).toContain("font-style: italic");
+    expect(rule).toContain("color: var(--class-color, var(--ov-text))");
+    expect(rule).toContain("calc(100% - var(--plate-h) * 0.205) 100%");
+  });
   it("draws flag badges as 3px rounded rectangles, not pills", () => {
     const rule = /\.ov-badge-flag \{[^}]*\}/.exec(css)?.[0] ?? "";
     expect(rule).toContain("border-radius: 3px");
@@ -146,7 +156,7 @@ describe("pills", () => {
   it("sizes the fixed pills in CSS with a right-justified change block", () => {
     expect(css).toMatch(/\.ov-pill--ir-narrow\s*\{[^}]*width:/);
     expect(css).toMatch(/\.ov-pill--ir-wide\s*\{[^}]*width:/);
-    expect(css).toMatch(/\.ov-ir-delta--fixed\s*\{[^}]*justify-content:\s*flex-end/);
+    expect(css).toMatch(/\.ov-pill--ir-wide\s*\{[^}]*justify-content:\s*center/);
   });
   it("renders the car count with a decorative helmet before the number", () => {
     const html = renderToStaticMarkup(<CarCount count={12} />);

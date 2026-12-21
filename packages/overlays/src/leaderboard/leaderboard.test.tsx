@@ -515,7 +515,7 @@ describe("LeaderboardOverlay", () => {
   it("passes the class colour to the car number cells", () => {
     const html = render(threeClasses(1), ALL);
     expect(html).toMatch(
-      /--class-color:#33cc66[^>]*>(?:(?!<\/div><div class="ov-row)[\s\S])*ov-car-num/,
+      /--class-color:#33cc66[^>]*>(?:(?!<\/div><div class="ov-row)[\s\S])*ov-car-plate/,
     );
   });
 
