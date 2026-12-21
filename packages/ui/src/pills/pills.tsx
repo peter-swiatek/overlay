@@ -110,8 +110,23 @@ export function FlagBadge({ kind }: { kind: FlagBadgeKind }): JSX.Element {
   return <span className={`ov-badge-flag ov-badge-flag--${kind}`}>{FLAG_LABELS[kind]}</span>;
 }
 
-export function CarNumberBadge({ carNumber }: { carNumber: string | null }): JSX.Element {
-  return <span className="ov-car-num">{carNumber === null ? "--" : carNumber}</span>;
+/**
+ * Car number. "chip": dark chip with a class-coloured left border. "plate" (Leaderboard, Relative):
+ * class-coloured bar, dark plate angled off on the right at the class header's slant, the number in
+ * the class colour in Chakra Petch bold italic, whatever font the user picked.
+ */
+export function CarNumberBadge({
+  carNumber,
+  variant = "chip",
+}: {
+  carNumber: string | null;
+  variant?: "chip" | "plate";
+}): JSX.Element {
+  return (
+    <span className={variant === "plate" ? "ov-car-plate" : "ov-car-num"}>
+      {carNumber === null ? "--" : carNumber}
+    </span>
+  );
 }
 
 export function ClassBadge({ name, colour }: { name: string; colour: string | null }): JSX.Element {

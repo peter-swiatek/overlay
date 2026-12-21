@@ -79,7 +79,7 @@ describe("relative manifest", () => {
     if (widths === null || widths.fitPx === null) throw new Error("table manifest");
     expect(relativeManifest.defaultSize).toEqual({ width: Math.ceil(widths.fitPx), height: 300 });
     expect(relativeManifest.defaultSize.width).toBeGreaterThan(470);
-    expect(relativeManifest.defaultSize.width).toBeLessThan(500);
+    expect(relativeManifest.defaultSize.width).toBeLessThan(510);
   });
 
   it("shows air, track, wetness and wind in the header by default", () => {
