@@ -120,21 +120,17 @@
 }
 
 /* Just fits "10.4k" plus a 3-digit change; the change block keeps its width when empty. */
+/* The value and the change sit together, centred in the fixed width (no wide gap between them
+   when the value is short). */
 .ov-pill--ir-wide {
-  width: 6.8em;
-  padding: 0 calc(var(--slant) + 0.2em);
-  gap: 0;
-  justify-content: space-between;
+  width: 6.5em;
+  padding: 0 calc(var(--slant) + 0.15em);
+  gap: 0.25em;
+  justify-content: center;
 }
 
-.ov-pill--ir-wide .ov-ir-val {
-  text-align: left;
-}
-
-.ov-ir-delta--fixed {
-  box-sizing: border-box;
-  width: 2.6em;
-  justify-content: flex-end;
+.ov-ir-delta--fixed:empty {
+  display: none;
 }
 
 /* Combined SR/IR: the safety rating on the licence colour, joined to the white iRating tag. The two

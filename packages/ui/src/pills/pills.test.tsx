@@ -146,7 +146,7 @@ describe("pills", () => {
   it("sizes the fixed pills in CSS with a right-justified change block", () => {
     expect(css).toMatch(/\.ov-pill--ir-narrow\s*\{[^}]*width:/);
     expect(css).toMatch(/\.ov-pill--ir-wide\s*\{[^}]*width:/);
-    expect(css).toMatch(/\.ov-ir-delta--fixed\s*\{[^}]*justify-content:\s*flex-end/);
+    expect(css).toMatch(/\.ov-pill--ir-wide\s*\{[^}]*justify-content:\s*center/);
   });
   it("renders the car count with a decorative helmet before the number", () => {
     const html = renderToStaticMarkup(<CarCount count={12} />);
