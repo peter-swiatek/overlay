@@ -122,9 +122,11 @@ export function CarNumberBadge({
   carNumber: string | null;
   variant?: "chip" | "plate";
 }): JSX.Element {
+  const text = carNumber === null ? "--" : carNumber;
+  if (variant === "chip") return <span className="ov-car-num">{text}</span>;
   return (
-    <span className={variant === "plate" ? "ov-car-plate" : "ov-car-num"}>
-      {carNumber === null ? "--" : carNumber}
+    <span className="ov-car-plate">
+      {text.length > 2 ? <span className="ov-car-plate__num--long">{text}</span> : text}
     </span>
   );
 }

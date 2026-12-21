@@ -86,6 +86,13 @@ describe("pills", () => {
     expect(renderToStaticMarkup(<CarNumberBadge carNumber="16" variant="plate" />)).toBe(
       '<span class="ov-car-plate">16</span>',
     );
+    // Three digits are set smaller so the plate keeps its width.
+    expect(renderToStaticMarkup(<CarNumberBadge carNumber="888" variant="plate" />)).toBe(
+      '<span class="ov-car-plate"><span class="ov-car-plate__num--long">888</span></span>',
+    );
+    expect(renderToStaticMarkup(<CarNumberBadge carNumber="888" />)).toBe(
+      '<span class="ov-car-num">888</span>',
+    );
     const rule = /\.ov-car-plate \{[^}]*\}/.exec(css)?.[0] ?? "";
     expect(rule).toContain('font-family: "Chakra Petch", sans-serif');
     expect(rule).toContain("font-style: italic");
