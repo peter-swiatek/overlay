@@ -276,9 +276,9 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-width: 2.9em;
+  min-width: 2.65em;
   height: var(--plate-h);
-  padding: 0 calc(var(--plate-h) * 0.205 + 0.3em) 0 calc(4px + 0.3em);
+  padding: 0 calc(var(--plate-h) * 0.205 + 0.1em) 0 calc(5px + 0.1em);
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--plate-h) * 0.205) 100%, 0 100%);
   background: linear-gradient(
     90deg,
@@ -294,6 +294,11 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Three digits: slightly smaller, so every plate keeps the same width. */
+.ov-car-plate__num--long {
+  font-size: 0.9em;
 }
 
 .ov-pill--plain {

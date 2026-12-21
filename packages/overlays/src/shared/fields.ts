@@ -68,7 +68,7 @@ const SPECS: Record<DriverFieldId, FieldSpec> = {
     defaultWidthPct: 6,
     chars: 3,
   },
-  "car-number": { label: "Car number", defaultVisible: true, defaultWidthPct: 7, chars: 4.6 },
+  "car-number": { label: "Car number", defaultVisible: true, defaultWidthPct: 7, chars: 4.2 },
   make: {
     label: "Manufacturer",
     defaultVisible: false,
