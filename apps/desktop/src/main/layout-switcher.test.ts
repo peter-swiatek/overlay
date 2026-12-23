@@ -391,3 +391,16 @@ describe("LayoutSwitcher", () => {
     });
   });
 });
+
+describe("switching while the overlays are unlocked", () => {
+  it("waits for the lock, so moves are not split over two layouts", () => {
+    const race = makeRaceLayout();
+    editMode = true;
+    switcher.onEditModeChanged(true);
+    switcher.setContext(ctx());
+    expect(store.activeId).toBe("default");
+    editMode = false;
+    switcher.onEditModeChanged(false);
+    expect(store.activeId).toBe(race);
+  });
+});

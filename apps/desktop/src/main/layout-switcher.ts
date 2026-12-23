@@ -63,6 +63,8 @@ export class LayoutSwitcher {
   /** True while a switch sets the on/off states, which are the new layout's already. */
   private applying = false;
   private editing: EditSession | null = null;
+  /** True while `finishEdit` locks the overlays: `endEdit` picks the layout afterwards. */
+  private finishing = false;
 
   constructor(private readonly deps: LayoutSwitcherDeps) {}
 
@@ -142,9 +144,14 @@ export class LayoutSwitcher {
     return true;
   }
 
-  /** The overlays were locked some other way (tray, shortcut, top bar): that ends editing too. */
+  /**
+   * The overlays were locked some other way (tray, shortcut, top bar): that ends editing too, and
+   * a session change that came while they were unlocked is acted on now.
+   */
   onEditModeChanged(editing: boolean): void {
-    if (!editing && this.editing) this.endEdit(true);
+    if (editing || this.finishing) return;
+    if (this.editing) this.endEdit(true);
+    else this.evaluate();
   }
 
   private finishEdit(keep: boolean): void {
@@ -153,7 +160,14 @@ export class LayoutSwitcher {
     const { store, overlays } = this.deps;
     this.editing = null;
     overlays.flushSave();
-    if (overlays.isEditMode) overlays.setEditMode(false);
+    if (overlays.isEditMode) {
+      this.finishing = true;
+      try {
+        overlays.setEditMode(false);
+      } finally {
+        this.finishing = false;
+      }
+    }
     if (!keep && store.get(session.id)) {
       store.restore(session.id, session.saved);
       if (store.activeId === session.id) {
@@ -416,8 +430,10 @@ export class LayoutSwitcher {
 
   private evaluate(): void {
     const { store } = this.deps;
-    // Paused while a layout is being edited; endEdit picks the right one afterwards.
-    if (this.editing || !store.autoSwitch || !this.tracker.observe(this.context)) return;
+    // Paused while the overlays are unlocked: a switch then would move them from under the user
+    // and save the rest of the moves into another layout. Locking them looks again.
+    if (this.editing || this.deps.overlays.isEditMode) return;
+    if (!store.autoSwitch || !this.tracker.observe(this.context)) return;
     this.activate(pickLayout(store.list(), this.context, DEFAULT_LAYOUT_ID));
   }
 

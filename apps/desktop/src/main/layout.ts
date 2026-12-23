@@ -9,6 +9,16 @@ export interface StoredBounds extends Bounds {
   fitWidth?: number;
   /** Value of the manifest's sizeByOption option the size was last set for. */
   sizedFor?: string;
+  /**
+   * Where the user put the window, when the app had to show it elsewhere for now: a fit grew it
+   * past the edge of the display, or its display is not connected. Absent when it is at x, y.
+   */
+  home?: Point;
+}
+
+export interface Point {
+  x: number;
+  y: number;
 }
 
 /** Bounds of every overlay instance the user has placed, keyed by instance id (see instances.ts). */
@@ -54,6 +64,13 @@ function parseBounds(value: unknown): StoredBounds | undefined {
   if (isFiniteNumber(fitWidth) && fitWidth > 0) stored.fitWidth = fitWidth;
   const sizedFor = v["sizedFor"];
   if (typeof sizedFor === "string") stored.sizedFor = sizedFor;
+  const home = v["home"];
+  if (typeof home === "object" && home !== null) {
+    const { x, y } = home as Record<string, unknown>;
+    if (isFiniteNumber(x) && isFiniteNumber(y)) {
+      stored.home = { x: Math.round(x), y: Math.round(y) };
+    }
+  }
   return stored;
 }
 
@@ -147,21 +164,79 @@ export function defaultBounds(
   );
 }
 
-/** Stored bounds while still on a screen, otherwise the defaults; never below the scaled minimum. */
+/**
+ * Where a window opens: exactly where the user left it (over the taskbar, across two displays or
+ * partly off the edge included), as long as enough of it is on a display to grab. A position that
+ * cannot be shown now gives the default one at the stored size, and is kept as `home` so it comes
+ * back with its display. `displays` are whole display bounds: overlays sit on top of the taskbar.
+ */
 export function initialBounds(
   manifest: OverlayManifest,
-  stored: Bounds | undefined,
+  stored: (Bounds & { home?: Point }) | undefined,
   scalePct: number,
-  workAreas: readonly Bounds[],
+  displays: readonly Bounds[],
   primaryWorkArea: Bounds,
-): Bounds {
+): Bounds & { home?: Point } {
+  const fallback = defaultBounds(manifest, scalePct, primaryWorkArea);
+  if (!stored) return fallback;
   const min = scaleSize(manifest.minSize, scalePct);
-  const bounds =
-    stored && isReachable(stored, workAreas)
-      ? { ...stored, ...clampSize(stored, min) }
-      : defaultBounds(manifest, scalePct, primaryWorkArea);
-  const area = workAreas.find((a) => isReachable(bounds, [a])) ?? primaryWorkArea;
-  return placeInWorkArea(bounds, area, min);
+  const size = clampSize({ width: stored.width, height: stored.height }, min);
+  const wanted = stored.home ?? { x: stored.x, y: stored.y };
+  if (isReachable({ ...wanted, ...size }, displays)) {
+    if (!stored.home) return { ...wanted, ...size };
+    return settleSize({ x: stored.x, y: stored.y, width: 0, height: 0 }, wanted, size, displays);
+  }
+  const shown = isReachable({ x: stored.x, y: stored.y, ...size }, displays)
+    ? { x: stored.x, y: stored.y, ...size }
+    : placeInWorkArea({ ...fallback, ...size }, primaryWorkArea, min);
+  return { ...shown, home: wanted };
+}
+
+function overlapArea(a: Bounds, b: Bounds): number {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return Math.max(0, w) * Math.max(0, h);
+}
+
+/**
+ * Applies a size the app chose (a content or column fit, a scale) without losing the user's
+ * position. The window stays at that position; an edge that grows past the display moves it
+ * left/up just enough, and the user's position is returned as `home` so the window goes back
+ * there once it fits again. An edge whose length does not change is not moved.
+ */
+export function settleSize(
+  current: Bounds,
+  home: Point | undefined,
+  size: Size,
+  displays: readonly Bounds[],
+): Bounds & { home?: Point } {
+  const homeShown = home !== undefined && isReachable({ ...home, ...size }, displays);
+  const base = homeShown ? home : { x: current.x, y: current.y };
+  const rect = { ...base, ...size };
+  const area = displays.reduce<Bounds | undefined>(
+    (best, d) => (!best || overlapArea(d, rect) > overlapArea(best, rect) ? d : best),
+    undefined,
+  );
+  const settle = (
+    from: number,
+    now: number,
+    was: number,
+    length: number,
+    start: number,
+    room: number,
+  ): number => {
+    if (length === was || (!homeShown && length < was)) return now;
+    return Math.min(from, Math.max(start, start + room - length));
+  };
+  const x = area
+    ? settle(base.x, current.x, current.width, size.width, area.x, area.width)
+    : base.x;
+  const y = area
+    ? settle(base.y, current.y, current.height, size.height, area.y, area.height)
+    : base.y;
+  const bounds = { x, y, width: size.width, height: size.height };
+  if (home !== undefined && !homeShown) return { ...bounds, home };
+  return x === base.x && y === base.y ? bounds : { ...bounds, home: { x: base.x, y: base.y } };
 }
 
 /**
@@ -288,12 +363,17 @@ export function placeInWorkArea(bounds: Bounds, area: Bounds, min: Size): Bounds
   return { ...bounds, x, y, width, height };
 }
 
-/** True when at least a 40x40 corner of the window lies inside one of the work areas. */
-export function isReachable(bounds: Bounds, workAreas: readonly Bounds[]): boolean {
-  return workAreas.some((area) => {
+/**
+ * True when enough of the window to grab lies inside one of the areas: 40 px on each edge, or
+ * half the edge for a thin overlay (the Incident Bar is less than 40 px high).
+ */
+export function isReachable(bounds: Bounds, areas: readonly Bounds[]): boolean {
+  const needW = Math.min(40, bounds.width / 2);
+  const needH = Math.min(40, bounds.height / 2);
+  return areas.some((area) => {
     const w = Math.min(bounds.x + bounds.width, area.x + area.width) - Math.max(bounds.x, area.x);
     const h = Math.min(bounds.y + bounds.height, area.y + area.height) - Math.max(bounds.y, area.y);
-    return w >= 40 && h >= 40;
+    return w >= needW && h >= needH;
   });
 }
 
