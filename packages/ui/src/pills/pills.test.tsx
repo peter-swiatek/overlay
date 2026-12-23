@@ -68,19 +68,17 @@ describe("pills", () => {
     const unknown = renderToStaticMarkup(<LicencePill licence={null} />);
     expect(unknown).toBe('<span class="ov-pill ov-pill--plain">--</span>');
   });
-  it("draws licence and iRating tags as slanted parallelograms", () => {
+  it("draws a solid licence tab on a tinted body, and a see-through iRating tile", () => {
     for (const l of ["a", "b", "c", "d", "r"]) {
       expect(css).toContain(`--lic-color: var(--ov-locked-licence-${l})`);
     }
     // Pro's locked colour is near-black, so its tag uses a slate fill.
     expect(css).toMatch(/\.ov-pill--lic-pro,\s*\.ov-tone--pro\s*\{\s*--lic-color: #4b5563;/);
-    expect(css).toContain(
-      "clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%)",
-    );
+    expect(css).toMatch(/\.ov-lic-ltr,\s*\.ov-pair-sr\s*\{\s*background: var\(--lic-color\);/);
+    expect(css).toContain("background: color-mix(in srgb, var(--lic-color) 24%, #14151a)");
     const ir = /\.ov-pill--ir \{[^}]*\}/.exec(css)?.[0] ?? "";
-    expect(ir).toContain("background: #f4f6fa");
-    expect(ir).toContain("color: #0b0d12");
-    expect(ir).not.toContain("999px");
+    expect(ir).toContain("background: color-mix(in srgb, var(--ov-text) 12%, transparent)");
+    expect(ir).toContain("border-radius: 3px");
   });
   it("draws the car number plate in the class colour, locked to Chakra Petch", () => {
     expect(renderToStaticMarkup(<CarNumberBadge carNumber="16" variant="plate" />)).toBe(

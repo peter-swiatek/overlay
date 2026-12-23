@@ -36,14 +36,14 @@ const MANIFEST: OverlayManifest = {
 };
 
 describe("fitColumnsFor", () => {
-  it("matches the columns the overlay gives DataTable", () => {
+  it.each([false, true])("matches the columns the overlay gives DataTable (combined %s)", (c) => {
     const columns = driverColumns({
       prefs: DEFAULT_DISPLAY_PREFS,
       nameDisplay: "driver",
       nameFormat: "f-last",
       gapDecimals: 1,
       lapDecimals: 3,
-      combinedLicencePill: false,
+      combinedLicencePill: c,
       gapMode: "standings",
     });
     const expected = columns.map((c) => ({
@@ -53,7 +53,7 @@ describe("fitColumnsFor", () => {
       grow: c.grow,
       dropPriority: c.dropPriority,
     }));
-    expect(fitColumnsFor(MANIFEST)).toEqual(expected);
+    expect(fitColumnsFor(MANIFEST, undefined, c)).toEqual(expected);
   });
 });
 
