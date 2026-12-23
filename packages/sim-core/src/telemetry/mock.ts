@@ -352,7 +352,8 @@ export class MockSource {
     s.trackUsage = "moderate usage";
     s.incidentLimit = INCIDENT_DQ_LIMIT;
     s.incidentPenaltyLimit = INCIDENT_PENALTY_LIMIT;
-    s.teamRacing = false;
+    // The demo cars have teams, so it must not claim a solo event (which hides team names).
+    s.teamRacing = null;
     s.sectorStartPcts = [...MOCK_SECTOR_STARTS];
     state.conditions = {
       ...state.conditions,
