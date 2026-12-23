@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_APP_SETTINGS, type AppSettings } from "../../../shared/app-settings-types";
+import { DEFAULT_HOTKEYS, type HotkeysView } from "../../../shared/hotkeys-types";
+import { HotkeysForm, type HotkeysFormProps } from "../hotkeys/HotkeysForm";
 import { GeneralForm, startWithWindowsAvailable } from "./GeneralPage";
 import { PerformanceForm } from "./PerformancePage";
 
@@ -97,5 +99,114 @@ describe("PerformanceForm", () => {
     expect(html).toContain("Live position tracking");
     expect(html).toContain("No fades or animations.");
     expect(html.match(/checked=""/g)).toHaveLength(1);
+  });
+});
+
+describe("HotkeysForm", () => {
+  const box = { deviceId: "Box (Vendor: 1 Product: 2)", deviceName: "Button box", button: 2 };
+  const view = (patch: Partial<HotkeysView> = {}): HotkeysView => ({
+    config: structuredClone(DEFAULT_HOTKEYS),
+    devices: [],
+    failedKeys: [],
+    ...patch,
+  });
+  const render = (props: Partial<HotkeysFormProps> = {}) =>
+    renderToStaticMarkup(
+      <HotkeysForm
+        view={view()}
+        overlays={[
+          { id: "relative", title: "Relative" },
+          { id: "leaderboard", title: "Leaderboard" },
+        ]}
+        capture={null}
+        onEnabled={noop}
+        onCapture={noop}
+        onCancel={noop}
+        onClear={noop}
+        onAddOverlay={noop}
+        onRemoveOverlay={noop}
+        {...props}
+      />,
+    );
+
+  it("lists the actions in their three groups with the default keys", () => {
+    const html = render();
+    for (const text of [
+      "Bind keyboard keys or wheel and button-box buttons to actions.",
+      "Hotkeys enabled",
+      ">Overlays<",
+      ">Show / hide one overlay<",
+      ">Other<",
+      "Show / hide all overlays",
+      "Lock / unlock (move and resize)",
+      "Next layout",
+      "Pauses auto-switch until the session changes",
+      "Previous layout",
+      "Back to automatic layout",
+      "Cycle Leaderboard class",
+      "Mute / unmute sounds",
+      "Open this window",
+      "Ctrl + Shift + F9",
+      "Ctrl + Shift + F10",
+      "Ctrl + Shift + PgDn",
+      "Ctrl + Shift + PgUp",
+      "+ Add overlay",
+      "Hotkeys are shared by every layout.",
+      "No wheel or button box detected yet.",
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html.match(/\+ Wheel button/g)).toHaveLength(8);
+    expect(html).toContain(
+      'role="switch" class="ctl-toggle" aria-label="Hotkeys enabled" checked=""',
+    );
+  });
+
+  it("names the detected devices", () => {
+    const html = render({
+      view: view({
+        devices: [
+          { id: "a", name: "Podium DD" },
+          { id: "b", name: "Button box" },
+        ],
+      }),
+    });
+    expect(html).toContain(
+      "Wheel and button boxes: <span><b>Podium DD</b></span><span>, <b>Button box</b></span> detected",
+    );
+  });
+
+  it("shows overlay rows with a remove button, buttons and conflicts", () => {
+    const config = structuredClone(DEFAULT_HOTKEYS);
+    config.overlayToggles = ["relative", "leaderboard"];
+    config.bindings["toggle-overlay:relative"] = { button: box };
+    config.bindings["toggle-overlay:leaderboard"] = { key: "Control+Shift+L" };
+    config.bindings["mute-sounds"] = { key: "Control+Shift+L" };
+    const html = render({ view: view({ config }) });
+    expect(html).toContain("Button box · Button 3");
+    expect(html).toContain('aria-label="Remove Relative"');
+    expect(html).toContain('aria-label="Remove Leaderboard"');
+    expect(html).toContain(
+      "⚠ Also used by &quot;Mute sounds&quot;".replace("Mute sounds", "Mute / unmute sounds"),
+    );
+    expect(html).toContain("⚠ Also used by &quot;Leaderboard&quot;");
+    expect(html).toContain('aria-label="Clear key for Mute / unmute sounds"');
+  });
+
+  it("shows the capture state with a Cancel button", () => {
+    const html = render({ capture: { actionId: "layout-next", kind: "button" } });
+    expect(html).toContain("Press a wheel button…");
+    expect(html).toMatch(/Cancel<\/button>/);
+    const keys = render({
+      capture: { actionId: "open-window", kind: "key" },
+      captureHint: "Add Ctrl, Alt or Win to this key",
+    });
+    expect(keys).toContain("Press keys…");
+    expect(keys).toContain("Add Ctrl, Alt or Win to this key");
+  });
+
+  it("warns when a key could not be registered", () => {
+    const html = render({ view: view({ failedKeys: ["toggle-visible"] }) });
+    expect(html).toContain("Couldn&#x27;t register, another app may be using it");
   });
 });

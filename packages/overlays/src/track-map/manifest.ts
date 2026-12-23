@@ -1,4 +1,5 @@
 import type { OverlayManifest } from "../contract";
+import { DRIVER_TAGS_MAP_FIELD } from "../shared/driver-tags";
 
 export const trackMapManifest: OverlayManifest = {
   id: "track-map",
@@ -34,6 +35,7 @@ export const trackMapManifest: OverlayManifest = {
       help: "Races only: a red ring on a car that has lapped you or is lapping you, a blue ring and a dimmed dot on a car you have lapped.",
       section: "Cars",
     },
+    DRIVER_TAGS_MAP_FIELD,
   ],
   rateHz: 15,
   defaultEnabled: false,

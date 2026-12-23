@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   OPACITY_WORKAROUND_VALUE,
+  buildGamepadWindowOptions,
   buildOverlayWindowOptions,
   buildMainWindowOptions,
 } from "./window-options";
@@ -71,5 +72,28 @@ describe("buildMainWindowOptions", () => {
 describe("OPACITY_WORKAROUND_VALUE", () => {
   it("is 0.99", () => {
     expect(OPACITY_WORKAROUND_VALUE).toBe(0.99);
+  });
+});
+
+describe("buildGamepadWindowOptions", () => {
+  it("is a 1x1, transparent, unfocusable window that is never throttled", () => {
+    const options = buildGamepadWindowOptions({ x: 1919, y: 1039 }, "/p/index.cjs");
+    expect(options).toMatchObject({
+      x: 1919,
+      y: 1039,
+      width: 1,
+      height: 1,
+      transparent: true,
+      frame: false,
+      focusable: false,
+      skipTaskbar: true,
+      show: false,
+    });
+    expect(options.webPreferences).toMatchObject({
+      preload: "/p/index.cjs",
+      sandbox: true,
+      contextIsolation: true,
+      backgroundThrottling: false,
+    });
   });
 });

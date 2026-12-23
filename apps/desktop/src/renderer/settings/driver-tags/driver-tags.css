@@ -1,0 +1,308 @@
+/* Driver tags page */
+.dt-page {
+  max-width: 980px;
+}
+.dt-intro {
+  max-width: 760px;
+  margin: 0 0 6px;
+}
+.dt-section {
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dt-spacer {
+  flex: 1;
+}
+.dt-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dt-input {
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  box-sizing: border-box;
+}
+
+/* Tag chips */
+.dt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dt-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 14em;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dt-chip--button {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+.dt-chip--button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--accent);
+}
+.dt-hint {
+  margin: 0;
+}
+
+/* Tag editor */
+.dt-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.dt-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dt-editor-name {
+  width: 14em;
+}
+.dt-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.dt-swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.dt-swatch[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--text);
+}
+.dt-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.dt-custom input {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+}
+.dt-warn {
+  color: var(--err);
+  font-size: 13px;
+}
+
+/* Toolbar and table */
+.dt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.dt-search {
+  width: 16em;
+}
+.dt-message {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  color: var(--ok);
+}
+.dt-message--error {
+  color: var(--err);
+}
+.dt-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.dt-table th {
+  padding: 4px 8px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.dt-table th:nth-child(1) {
+  width: 30%;
+}
+.dt-table th:nth-child(2) {
+  width: 14%;
+}
+.dt-table th:nth-child(3) {
+  width: 17%;
+}
+.dt-table th:nth-child(5) {
+  width: 44px;
+}
+.dt-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dt-sims {
+  color: var(--muted);
+}
+.dt-empty {
+  padding: 14px 8px;
+  white-space: normal;
+}
+.dt-tag-select {
+  max-width: 100%;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 6px 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.dt-tag-select option {
+  background: var(--panel);
+  color: var(--text);
+}
+.dt-note {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 13px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.dt-note:hover,
+.dt-note:focus {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--panel);
+}
+.dt-trash {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.dt-trash:hover {
+  color: var(--err);
+  background: var(--bg);
+}
+.dt-caption {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Session picker */
+.dt-picker {
+  margin: 6px 0 12px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.dt-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.dt-picker-filter {
+  width: 16em;
+  margin-bottom: 6px;
+}
+.dt-picker-list {
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dt-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 2px;
+  border-top: 1px solid var(--border);
+}
+.dt-num {
+  min-width: 2.6em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.dt-picker-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dt-manual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.dt-member {
+  width: 12em;
+}
+
+/* Relative preview: the real overlay at its own size. */
+.dt-preview {
+  width: 460px;
+  max-width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  background: #3a3f48;
+}

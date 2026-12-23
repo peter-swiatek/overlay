@@ -1,4 +1,5 @@
 import type { BuildInfo } from "../shared/build-info";
+import { formatAccelerator } from "../shared/hotkeys-types";
 import type { TelemetrySourceChoice } from "../shared/telemetry-types";
 import type { TelemetrySettings } from "./telemetry-settings";
 import type { UpdateState } from "./updater";
@@ -134,6 +135,8 @@ export function buildUpdateItems(
 export interface OverlayStateView {
   overlaysVisible: boolean;
   overlaysLocked: boolean;
+  /** The lock / unlock hotkey (an accelerator), shown after the label; none when unbound. */
+  lockKey?: string;
 }
 
 export interface OverlayStateActions {
@@ -163,7 +166,10 @@ export function buildOverlayStateItems(
       click: () => actions.toggleVisible(),
     },
     {
-      label: "Overlays locked (Ctrl+Shift+F10)",
+      label:
+        state.lockKey === undefined
+          ? "Overlays locked"
+          : `Overlays locked (${formatAccelerator(state.lockKey)})`,
       type: "checkbox",
       checked: state.overlaysLocked,
       click: () => actions.toggleLocked(),

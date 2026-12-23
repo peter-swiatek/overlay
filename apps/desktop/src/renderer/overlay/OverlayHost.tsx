@@ -9,6 +9,7 @@ import {
   type RowTones,
 } from "@overlay/overlays";
 import type { TelemetrySelector } from "@overlay/overlays";
+import type { DriverTagMap } from "@overlay/overlays/driver-tags";
 import { displayPrefsOf, type AppSettings } from "../../shared/app-settings-types";
 import { useTelemetry } from "../telemetry/useTelemetry";
 import { useTrackOutline } from "../telemetry/useTrackOutline";
@@ -18,7 +19,12 @@ import { cappedRateHz, hostView } from "./visibility";
 import { useReportTableMetrics } from "./tableMetrics";
 import { useAppSettings, useEditMode, useOverlaySettings } from "./useSettings";
 import { useMakeLogos } from "./useMakeLogos";
+import { useDriverTags } from "./useDriverTags";
 import { useTwitchChat } from "./useTwitchChat";
+import { useLeaderboardClassStep } from "./useLeaderboardClassStep";
+import { useEngineerMessage } from "./useEngineerMessage";
+
+const LEADERBOARD_ID = "leaderboard";
 
 const HOST_VIEW_HZ = 5;
 
@@ -39,9 +45,12 @@ function runtimeOf(
   editing: boolean,
   makeLogos: Readonly<Record<string, string>>,
   rowTones: RowTones,
+  leaderboardClassStep: number,
+  driverTags: DriverTagMap,
 ): OverlayRuntime {
   return {
     makeLogos,
+    driverTags,
     rowTones,
     useTelemetry: cappedTelemetry(module.manifest.rateHz, app.performance.telemetryRateHz),
     prefs: displayPrefsOf(app),
@@ -52,6 +61,8 @@ function runtimeOf(
     useTrackOutline,
     reportPageRect,
     useTwitchChat,
+    leaderboardClassStep,
+    useEngineerMessage,
   };
 }
 
@@ -80,12 +91,14 @@ export function OverlayHost({
 }) {
   const theme = useApplyTheme();
   const makeLogos = useMakeLogos();
+  const driverTags = useDriverTags();
   const tokens = theme?.theme.tokens;
   const tones = useMemo(() => (tokens === undefined ? DARK_ROWS : rowTones(tokens)), [tokens]);
   const settings = useOverlaySettings(instanceId);
   const app = useAppSettings();
   const editing = useEditMode();
   const view = useTelemetry(hostView, HOST_VIEW_HZ);
+  const classStep = useLeaderboardClassStep(module.manifest.id === LEADERBOARD_ID);
 
   const reduced = app?.performance.reduceVisualEffects ?? false;
   useEffect(() => {
@@ -95,8 +108,11 @@ export function OverlayHost({
   }, [reduced]);
 
   const runtime = useMemo(
-    () => (app === null ? null : runtimeOf(app, module, editing, makeLogos, tones)),
-    [app, module, editing, makeLogos, tones],
+    () =>
+      app === null
+        ? null
+        : runtimeOf(app, module, editing, makeLogos, tones, classStep, driverTags),
+    [app, module, editing, makeLogos, tones, classStep, driverTags],
   );
 
   if (settings === null || app === null || runtime === null) return null;

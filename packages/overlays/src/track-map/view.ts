@@ -1,4 +1,4 @@
-import type { Corner, TelemetryFrame, TrackOutline } from "@overlay/sim-core/types";
+import type { Corner, SimName, TelemetryFrame, TrackOutline } from "@overlay/sim-core/types";
 import { lapStatuses, type LapStatus } from "../shared/laps";
 
 /** The drawing's coordinate box; the SVG scales it into the window. */
@@ -29,17 +29,28 @@ export interface MapCar {
   player: boolean;
   /** Races only: "ahead" = it has lapped or is lapping the player, "behind" = the reverse. */
   lap: LapStatus;
+  /** For driver tags: the iRacing member id and the driver's name (absent on the sample cars). */
+  driverId?: number | null;
+  driverName?: string | null;
 }
 
 /** What the overlay reads from each frame. */
 export interface MapLive {
+  /** The sim the cars are from, for driver tags. */
+  sim: SimName | null;
   trackKey: string | null;
   outlineReady: boolean;
   sectorStartPcts: readonly number[] | null;
   cars: MapCar[];
 }
 
-const NO_LIVE: MapLive = { trackKey: null, outlineReady: false, sectorStartPcts: null, cars: [] };
+const NO_LIVE: MapLive = {
+  sim: null,
+  trackKey: null,
+  outlineReady: false,
+  sectorStartPcts: null,
+  cars: [],
+};
 
 /** "#7", "  12 " → "7", "12"; empty → null. Car numbers are always shown without a "#". */
 export function carLabel(number: string | null): string | null {
@@ -71,9 +82,12 @@ export function mapLive(frame: TelemetryFrame | null): MapLive {
       slow: !pit && car.carIdx === slowIdx,
       player: car.carIdx === state.playerCarIdx,
       lap: car.carIdx === state.playerCarIdx ? null : (laps.get(car.carIdx) ?? null),
+      driverId: car.driverId ?? null,
+      driverName: car.driverName,
     });
   }
   return {
+    sim: state.sim,
     trackKey: derived.track.trackKey,
     outlineReady: derived.track.outlineReady,
     sectorStartPcts: state.session.sectorStartPcts,

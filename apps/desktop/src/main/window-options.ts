@@ -37,6 +37,41 @@ export function buildOverlayWindowOptions(
   };
 }
 
+/**
+ * Pure builder for the button window: 1x1, transparent, frameless, never focused and out of the
+ * taskbar. It must stay shown (Chromium only feeds gamepad data to a visible page) and must not
+ * be throttled in the background, since the sim, not this app, has focus while racing.
+ */
+export function buildGamepadWindowOptions(
+  at: { x: number; y: number },
+  preloadPath: string,
+): BrowserWindowConstructorOptions {
+  return {
+    x: at.x,
+    y: at.y,
+    width: 1,
+    height: 1,
+    show: false,
+    transparent: true,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    skipTaskbar: true,
+    focusable: false,
+    hasShadow: false,
+    backgroundColor: "#00000000",
+    webPreferences: {
+      preload: preloadPath,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  };
+}
+
 /** Pure builder for the main window ("Overlay"). `state` comes from `clampMainWindowState`. */
 export function buildMainWindowOptions(
   preloadPath: string,

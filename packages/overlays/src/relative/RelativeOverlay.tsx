@@ -12,7 +12,11 @@ import {
   fieldsForSim,
   combineLicenceFields,
   infoItems,
+  readDriverTagsMode,
   readTableOptions,
+  useDriverTagLookup,
+  withTagClass,
+  withTagColour,
   type DriverRow,
   type InfoItem,
 } from "../shared";
@@ -43,6 +47,7 @@ export function RelativeOverlay({ settings }: OverlayProps) {
   const hideInPits = optionBoolean(settings, "hide-in-pits");
   const lapColours = optionBoolean(settings, "lap-colours");
   const iRatingChange = optionBoolean(settings, "irating-change");
+  const tagsMode = readDriverTagsMode(settings);
   const previous = useRef<readonly RelativeRow[]>([]);
 
   const { prefs, livePositions, combinedLicencePill, makeLogos, rowTones } = runtime;
@@ -75,6 +80,8 @@ export function RelativeOverlay({ settings }: OverlayProps) {
     };
   }, 10);
   const { view, sim, soloRacing } = selected;
+  const tagOf = useDriverTagLookup(tagsMode !== "off", sim);
+  const badgeTag = tagsMode === "bar-badge" ? tagOf : null;
   // Outside team events the driver name only, like the Leaderboard; unknown (null) keeps the setting.
   const nameDisplay = soloRacing ? "driver" : table.nameDisplay;
   const fields = useMemo(
@@ -102,6 +109,7 @@ export function RelativeOverlay({ settings }: OverlayProps) {
       pitInLastLap: false,
       makeLogos,
       rowTones,
+      ...(badgeTag === null ? {} : { driverTag: badgeTag }),
     });
     // The status colour goes on the driver name and the Rel gap only (see relative.css).
     const tag = <C extends { cellClassName?: string }>(column: C, cell: string): C => ({
@@ -123,6 +131,7 @@ export function RelativeOverlay({ settings }: OverlayProps) {
     iRatingChange,
     makeLogos,
     rowTones,
+    badgeTag,
   ]);
 
   const fit = useFittedFields(fields, columns, table.widthMode, table.widthScalePct);
@@ -153,8 +162,12 @@ export function RelativeOverlay({ settings }: OverlayProps) {
           widthScalePct={table.widthScalePct}
           showHeader={rowLabels}
           isOwnRow={(r) => r.isFocus}
-          rowStyle={driverRowStyle}
-          rowClassName={statusRowClass}
+          rowStyle={
+            tagOf === null ? driverRowStyle : (r) => withTagColour(driverRowStyle(r), tagOf(r))
+          }
+          rowClassName={
+            tagOf === null ? statusRowClass : (r) => withTagClass(statusRowClass(r), tagOf(r))
+          }
           isYellowRow={(r) => r.yellow}
         />
       )}

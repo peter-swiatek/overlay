@@ -1,5 +1,6 @@
 import type { OverlayManifest } from "../contract";
 // Pure files only: the desktop main process type-checks manifests without JSX.
+import { DRIVER_TAGS_TABLE_FIELD } from "../shared/driver-tags";
 import { driverFields, type DriverFieldId } from "../shared/fields";
 import { TABLE_OPTION_FIELDS } from "../shared/options";
 
@@ -73,6 +74,7 @@ export const battleBoxManifest: OverlayManifest = {
       help: "Wide iRating pill with the projected change right-aligned.",
       sims: ["iracing"],
     },
+    DRIVER_TAGS_TABLE_FIELD,
   ],
   rateHz: 10,
   defaultEnabled: false,

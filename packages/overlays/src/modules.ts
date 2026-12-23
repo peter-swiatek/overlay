@@ -28,6 +28,7 @@ import { carStatusModule } from "./car-status";
 import { setupCompareModule } from "./setup-compare";
 import { webviewModule } from "./webview";
 import { twitchChatModule } from "./twitch-chat";
+import { engineerMessageModule } from "./engineer-message";
 
 export const OVERLAY_MODULES: readonly OverlayModule[] = [
   relativeModule,
@@ -59,6 +60,7 @@ export const OVERLAY_MODULES: readonly OverlayModule[] = [
   setupCompareModule,
   webviewModule,
   twitchChatModule,
+  engineerMessageModule,
 ];
 
 export function moduleById(id: string): OverlayModule | undefined {

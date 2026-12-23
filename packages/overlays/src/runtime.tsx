@@ -1,9 +1,11 @@
 import type { RowTones } from "./shared/make-logos";
+import type { DriverTagMap } from "./shared/driver-tags";
 import { createContext, useContext } from "react";
 import type { Corner, TelemetryFrame, TrackOutline } from "@overlay/sim-core/types";
 import { DEFAULT_DISPLAY_PREFS, type DisplayPrefs } from "@overlay/ui/types";
 import type { PageRect } from "./contract";
 import type { ChatState } from "./twitch-chat/state";
+import type { EngineerMessage } from "./engineer/message";
 
 /** Gets the newest frame (null before the first) and whether the stream went stale. */
 export type TelemetrySelector<T> = (frame: TelemetryFrame | null, stale: boolean) => T;
@@ -37,6 +39,10 @@ export interface OverlayRuntime {
   makeLogos?: Readonly<Record<string, string>>;
   /** Whether the theme's rows (and the own row) are dark or light, for logo variants. Default dark. */
   rowTones?: RowTones;
+  /**
+   * The user's driver tags (Driver tags page), pushed by main. Absent or empty: no tags shown.
+   */
+  driverTags?: DriverTagMap;
   /** Edit mode (overlays unlocked). */
   editing: boolean;
   /**
@@ -56,6 +62,16 @@ export interface OverlayRuntime {
    * overlay only reads what arrives.
    */
   useTwitchChat?: () => ChatState;
+  /**
+   * Overlay windows only: the step of the "Cycle Leaderboard class" hotkey (0 or absent: the
+   * Leaderboard's own options). The Leaderboard resolves it against the session's classes.
+   */
+  leaderboardClassStep?: number;
+  /**
+   * Overlay windows and browser sources (absent in the settings preview): the race engineer's
+   * message showing now, or null. The host keeps the queue; the Engineer message overlay draws it.
+   */
+  useEngineerMessage?: () => EngineerMessage | null;
 }
 
 export const OverlayRuntimeContext = createContext<OverlayRuntime | null>(null);

@@ -1,4 +1,4 @@
-import type { TelemetryFrame } from "@overlay/sim-core/types";
+import type { SimName, TelemetryFrame } from "@overlay/sim-core/types";
 import { lapStatuses, type LapStatus } from "../shared/laps";
 import { carLabel } from "../track-map/view";
 
@@ -18,14 +18,19 @@ export interface FlatCar {
   player: boolean;
   /** Races only: "ahead" = it has lapped the player, "behind" = the player has lapped it. */
   lap: LapStatus;
+  /** For driver tags: the iRacing member id and the driver's name (absent on the sample cars). */
+  driverId?: number | null;
+  driverName?: string | null;
 }
 
 export interface FlatLive {
+  /** The sim the cars are from, for driver tags. */
+  sim: SimName | null;
   sectorStartPcts: readonly number[] | null;
   cars: FlatCar[];
 }
 
-const NO_LIVE: FlatLive = { sectorStartPcts: null, cars: [] };
+const NO_LIVE: FlatLive = { sim: null, sectorStartPcts: null, cars: [] };
 
 /** Telemetry selector: the sector boundaries and every car that is in the world. */
 export function flatLive(frame: TelemetryFrame | null): FlatLive {
@@ -50,9 +55,11 @@ export function flatLive(frame: TelemetryFrame | null): FlatLive {
       flag: !pit && (car.trackSurface === "offTrack" || car.carIdx === slowIdx),
       player: car.carIdx === state.playerCarIdx,
       lap: car.carIdx === state.playerCarIdx ? null : (laps.get(car.carIdx) ?? null),
+      driverId: car.driverId ?? null,
+      driverName: car.driverName,
     });
   }
-  return { sectorStartPcts: state.session.sectorStartPcts, cars };
+  return { sim: state.sim, sectorStartPcts: state.session.sectorStartPcts, cars };
 }
 
 /** Draw order: pit cars at the back, then the field, flagged cars, and the player on top. */

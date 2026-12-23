@@ -139,3 +139,9 @@
   font-size: 9px;
   font-weight: 600;
 }
+
+/* Driver tags: a small dot in the tag colour at the car's lower right, with the dots' outline. */
+.track-map-tag {
+  stroke: #0b0d12;
+  stroke-width: 1.2;
+}

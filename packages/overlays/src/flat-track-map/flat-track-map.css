@@ -154,3 +154,16 @@
 .flat-track-map-label--player {
   color: var(--ov-text);
 }
+
+/* Driver tags: a small dot in the tag colour just above a tagged car, clear of the lap rings. */
+.flat-track-map-tag {
+  position: absolute;
+  left: 50%;
+  top: -0.5em;
+  width: 0.4em;
+  height: 0.4em;
+  box-sizing: border-box;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px #0b0d12;
+}

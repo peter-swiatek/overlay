@@ -69,7 +69,7 @@ export function App() {
           <UpdatePanel version={info?.build.displayVersion} />
         </aside>
         <main className="content">
-          {page && <h2 className="page-title">{page.label}</h2>}
+          {page && <h2 className="page-title">{page.title ?? page.label}</h2>}
           {page?.id === "overlays" && <Welcome />}
           {Page && <Page />}
         </main>

@@ -1,0 +1,43 @@
+/* The engineer's message: a themed panel, the text as large as the window allows. */
+.ov-em {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border-left: 4px solid var(--ov-accent, #3b82f6);
+  overflow: hidden;
+  font-family: var(--ov-font-family, inherit);
+  font-weight: var(--ov-font-weight, 600);
+  container-type: size;
+}
+.ov-em-label {
+  flex: none;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ov-accent, #3b82f6);
+}
+.ov-em-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--ov-text, #f2f4f8);
+  font-size: clamp(14px, 34cqh, 40px);
+  line-height: 1.15;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  animation: ov-em-in 0.25s ease-out;
+}
+.ov-em[data-sample="true"] .ov-em-text {
+  color: var(--ov-text-muted, #9aa3b2);
+}
+@keyframes ov-em-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+:root[data-reduced-effects="true"] .ov-em-text {
+  animation: none;
+}
