@@ -136,4 +136,26 @@ describe("saved overlay positions", () => {
     expect(win.bounds).toMatchObject({ x: 300, y: 900 });
     settings.flush();
   });
+
+  it("fits the content again when another layout was saved with a taller window", () => {
+    const { manager, win, drag, sender, settings } = startWith("leaderboard");
+    drag(300, 200);
+    manager.setContentFitFromSender(sender, { width: 571, height: 260 });
+    const saved = manager.getLayout()["leaderboard"];
+    // The rows are the same, so the window's content reports nothing after the switch.
+    manager.replaceLayout({ leaderboard: { ...saved!, x: 700, y: 100, height: 370 } });
+    expect(win.bounds).toMatchObject({ x: 700, y: 100, height: 260 });
+    expect(manager.getLayout()["leaderboard"]).toMatchObject({ x: 700, y: 100, height: 260 });
+    settings.flush();
+  });
+
+  it("keeps the height the user chose while Show all is on", () => {
+    const { manager, win, sender, settings } = startWith("leaderboard");
+    manager.setContentFitFromSender(sender, { width: 571, height: 260 });
+    settings.update("leaderboard", { options: { "show-all": true } });
+    const saved = manager.getLayout()["leaderboard"];
+    manager.replaceLayout({ leaderboard: { ...saved!, height: 700 } });
+    expect(win.bounds.height).toBe(700);
+    settings.flush();
+  });
 });

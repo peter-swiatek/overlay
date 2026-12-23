@@ -75,6 +75,11 @@ interface OpenOverlay {
   scalePct: number;
   /** The smallest size the content reported it needs (window DIPs); zero until it reports. */
   contentMin: Size;
+  /**
+   * The natural size the content last reported (window DIPs); null until it reports. The content
+   * reports only changes, so a window resized for another reason is fitted from this.
+   */
+  natural: Size | null;
   /** The table font this window last reported (table overlays only). */
   metrics: TableMetrics | null;
   /** Window minimum width (DIPs at scalePct) from the never-hidden columns; 0 until known. */
@@ -497,6 +502,7 @@ export class OverlayManager {
       manifest,
       scalePct,
       contentMin: { width: 0, height: 0 },
+      natural: null,
       metrics: null,
       tableMinWidth: 0,
     });
@@ -584,9 +590,11 @@ export class OverlayManager {
       win.setBounds(bounds);
       this.store(id, bounds, scalePct, home);
     }
-    for (const id of this.open.keys()) {
+    for (const [id, entry] of this.open) {
       this.applyFit(id);
       this.applyOptionSize(id);
+      // The layout's saved height can be from other rows or row heights than those shown now.
+      if (!entry.win.isDestroyed()) this.applyContentFit(entry);
     }
     this.flushSave();
   }
@@ -752,7 +760,15 @@ export class OverlayManager {
     const natural = parseContentMin(payload);
     const id = this.idOfSender(sender);
     const entry = id === undefined ? undefined : this.open.get(id);
-    if (!natural || id === undefined || !entry || entry.win.isDestroyed()) return;
+    if (!natural || !entry || entry.win.isDestroyed()) return;
+    entry.natural = natural;
+    this.applyContentFit(entry);
+  }
+
+  /** Sets the content-driven edges of an open window to the content's last reported size. */
+  private applyContentFit(entry: OpenOverlay): void {
+    const { natural } = entry;
+    if (!natural) return;
     const axis = fitAxisOf(entry.manifest, this.optionsOf(entry.id));
     if (axis === "none") return;
     const min = this.minOf(entry);
