@@ -21,28 +21,32 @@
   text-box: trim-both cap alphabetic;
 }
 
-/* Licence tag: a slanted parallelogram filled with the licence colour, letter and safety rating
-   in white (dark on the yellow and orange licences). */
+/* Licence tag: a solid tab in the licence colour with the letter, running straight into a dark body
+   tinted with the same colour that holds the safety rating. */
 .ov-pill--lic-a,
 .ov-pill--lic-b,
 .ov-pill--lic-c,
 .ov-pill--lic-d,
 .ov-pill--lic-r,
-.ov-pill--lic-pro,
+.ov-pill--lic-pro {
+  gap: 0;
+  height: 1.6em;
+  padding: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--lic-color) 24%, #14151a);
+  color: #ffffff;
+}
+
+/* Text on the solid licence colour: white, dark on the yellow and orange licences. */
+.ov-lic-ltr,
 .ov-pair-sr {
-  /* Same angle as the class header tab: 0.205 of the height (table.css). */
-  --slant: calc(1.45em * 0.205);
-  gap: 0.3em;
-  height: 1.45em;
-  padding: 0 calc(var(--slant) + 0.3em);
-  border-radius: 0;
-  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
   background: var(--lic-color);
   color: #ffffff;
 }
 
-.ov-pill--lic-c,
-.ov-pill--lic-d,
+.ov-pill--lic-c .ov-lic-ltr,
+.ov-pill--lic-d .ov-lic-ltr,
 .ov-tone--c .ov-pair-sr,
 .ov-tone--d .ov-pair-sr {
   color: #0b0d12;
@@ -86,31 +90,30 @@
 }
 
 .ov-lic-ltr {
+  justify-content: center;
+  width: 1.45em;
   font-weight: 800;
 }
 
 .ov-lic-num {
+  padding-right: 0.4em;
+  padding-left: 0.4em;
   font-weight: 700;
 }
 
-/* iRating tag: the same slanted shape, bright white with black text; optional projected change with
-   a direction triangle. */
+/* iRating tag: a light see-through tile, so it takes on the row's colour; optional projected change
+   with a direction triangle. */
 .ov-pill--ir {
-  /* Same angle as the class header tab: 0.205 of the height (table.css). */
-  --slant: calc(1.45em * 0.205);
-  gap: 0.3em;
-  height: 1.45em;
-  padding: 0 calc(var(--slant) + 0.3em);
-  border-radius: 0;
-  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
-  background: #f4f6fa;
-  color: #0b0d12;
-  font-weight: 800;
+  gap: 0.35em;
+  height: 1.6em;
+  padding: 0 0.45em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ov-text) 12%, transparent);
+  color: var(--ov-text);
 }
 
 .ov-ir-val {
-  color: #0b0d12;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* Fixed sizes: the tag never resizes with the value or the change (tabular numerals). */
@@ -124,8 +127,8 @@
    when the value is short). */
 .ov-pill--ir-wide {
   width: 6.5em;
-  padding: 0 calc(var(--slant) + 0.15em);
-  gap: 0.25em;
+  padding: 0 0.3em;
+  gap: 0.3em;
   justify-content: center;
 }
 
@@ -133,12 +136,13 @@
   display: none;
 }
 
-/* Combined SR/IR: the safety rating on the licence colour, joined to the white iRating tag. The two
-   parallelograms overlap by the slant so their edges meet. */
+/* Combined SR/IR: the safety rating on the licence colour, running straight into the iRating tag. */
 .ov-pill-pair {
   display: inline-flex;
   align-items: stretch;
   max-width: 100%;
+  border-radius: 3px;
+  overflow: hidden;
   font-size: 0.82em;
   white-space: nowrap;
 }
@@ -154,11 +158,11 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
   box-sizing: border-box;
-  padding-top: 0.16em;
+  padding: 0.16em 0.45em 0;
 }
 
 .ov-pill-pair > .ov-pill--ir {
-  margin-left: calc(-1 * var(--slant) + 1px);
+  border-radius: 0;
 }
 
 .ov-ir-delta {
@@ -172,11 +176,11 @@
 }
 
 .ov-ir-delta--up {
-  color: #1d7a2c;
+  color: var(--ov-locked-gain);
 }
 
 .ov-ir-delta--down {
-  color: #c21f1f;
+  color: var(--ov-locked-loss);
 }
 
 .ov-ir-tri {

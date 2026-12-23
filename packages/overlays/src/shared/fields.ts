@@ -261,5 +261,8 @@ export type IRatingSize = "auto" | "narrow" | "wide";
 /** Column width in characters that holds the iRating pill in each mode (narrow: "10.0k"; wide: value + arrow + 3 digits). */
 export const IRATING_CHARS: Record<IRatingSize, number> = { auto: 8, narrow: 6, wide: 8.6 };
 
+/** Extra column width of the combined SR/IR tag for its safety-rating block ("4.99"). */
+export const COMBINED_SR_CHARS = 5.4;
+
 /** Setting key of the toggle that switches a table's iRating pill to the wide, change-showing size. */
 export const IRATING_CHANGE_KEY = "irating-change";

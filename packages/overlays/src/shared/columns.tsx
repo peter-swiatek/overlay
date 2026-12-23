@@ -23,6 +23,7 @@ import {
   DRIVER_FIELD_IDS,
   SHORT_LABEL,
   COMBINED_LICENCE_LABEL,
+  COMBINED_SR_CHARS,
   IRATING_CHARS,
   labelChars,
   columnFloorChars,
@@ -145,9 +146,6 @@ const CELL_CLASS: Partial<Record<DriverFieldId, string>> = {
 };
 
 /** One TableColumn per DriverFieldId, in DRIVER_FIELD_IDS order. Callers pass them all to DataTable; FieldConfig picks and orders. */
-/** Extra width of the combined SR/IR tag for its safety-rating block. */
-const COMBINED_SR_CHARS = 4.5;
-
 export function driverColumns(ctx: DriverColumnContext): TableColumn<DriverRow>[] {
   const tones = ctx.rowTones ?? DARK_ROWS;
   const renderers: Record<DriverFieldId, (row: DriverRow) => ReactNode> = {
@@ -254,7 +252,10 @@ export function driverColumns(ctx: DriverColumnContext): TableColumn<DriverRow>[
   const minCharsFor = (id: DriverFieldId): number | undefined => {
     const floor = fixedIRating && id === "irating" ? IRATING_CHARS[size] : columnFloorChars(id);
     return ctx.combinedLicencePill && id === "irating"
-      ? Math.max(floor ?? 0, labelChars(COMBINED_LICENCE_LABEL))
+      ? Math.max(
+          fixedIRating ? IRATING_CHARS[size] + COMBINED_SR_CHARS : (floor ?? 0),
+          labelChars(COMBINED_LICENCE_LABEL),
+        )
       : floor;
   };
   return DRIVER_FIELD_IDS.map((id) => {

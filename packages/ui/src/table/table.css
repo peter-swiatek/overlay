@@ -265,6 +265,7 @@
 }
 
 /* Rating pills keep the theme size while the values around them are 1px smaller. */
-.ov-table .ov-pill {
+.ov-table .ov-pill,
+.ov-table .ov-pill-pair {
   font-size: calc(var(--ov-font-size, 14px) * 0.82);
 }
