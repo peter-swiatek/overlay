@@ -428,6 +428,27 @@ describe("LeaderboardOverlay", () => {
     expect(stacked("last-f")).toContain('ov-name-stack__bottom">Example, M.<');
   });
 
+  it("shows the driver name only outside team events, whatever the name display", () => {
+    const frame = threeClasses(1);
+    for (const car of frame.state.cars) {
+      car.driverName = "Max Example";
+      car.teamName = "Team Name";
+    }
+    const shown = (teamRacing: boolean | null, display: string): string => {
+      frame.state.session.teamRacing = teamRacing;
+      return render(frame, { options: { "show-all": true, "name-display": display } });
+    };
+    for (const display of ["team", "driver-team", "team-over-driver"]) {
+      const solo = shown(false, display);
+      expect(solo).toContain("M. Example");
+      expect(solo).not.toContain("Team Name");
+      expect(solo).not.toContain("stacked-names");
+      expect(shown(true, display)).toContain("Team Name");
+      expect(shown(null, display)).toContain("Team Name");
+    }
+    expect(shown(true, "team-over-driver")).toContain("leaderboard--stacked-names");
+  });
+
   it("draws a class bar per class in multi-class sessions", () => {
     const html = render(threeClasses(1), ALL);
     expect(html.match(/ov-section-bar/g)).toHaveLength(3);

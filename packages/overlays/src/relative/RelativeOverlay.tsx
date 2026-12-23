@@ -29,6 +29,7 @@ interface Selected {
   header: InfoItem[];
   footer: InfoItem[];
   sim: SimName | null;
+  soloRacing: boolean;
 }
 
 export function RelativeOverlay({ settings }: OverlayProps) {
@@ -73,13 +74,16 @@ export function RelativeOverlay({ settings }: OverlayProps) {
     return {
       view,
       sim: frame?.state.sim ?? null,
+      soloRacing: frame?.state.session.teamRacing === false,
       header: infoItems(frame, headerIds, ctx),
       footer: infoItems(frame, footerIds, ctx),
     };
   }, 10);
-  const { view, sim } = selected;
+  const { view, sim, soloRacing } = selected;
   const tagOf = useDriverTagLookup(tagsMode !== "off", sim);
   const badgeTag = tagsMode === "bar-badge" ? tagOf : null;
+  // Outside team events the driver name only, like the Leaderboard; unknown (null) keeps the setting.
+  const nameDisplay = soloRacing ? "driver" : table.nameDisplay;
   const fields = useMemo(
     () => combineLicenceFields(fieldsForSim(settings.common.fields, sim), combinedLicencePill),
     [settings.common.fields, sim, combinedLicencePill],
@@ -88,7 +92,7 @@ export function RelativeOverlay({ settings }: OverlayProps) {
   const columns = useMemo(() => {
     const base = driverColumns({
       prefs,
-      nameDisplay: table.nameDisplay,
+      nameDisplay,
       nameFormat: table.nameFormat,
       gapDecimals,
       lapDecimals,
@@ -119,7 +123,7 @@ export function RelativeOverlay({ settings }: OverlayProps) {
     });
   }, [
     prefs,
-    table.nameDisplay,
+    nameDisplay,
     table.nameFormat,
     gapDecimals,
     lapDecimals,

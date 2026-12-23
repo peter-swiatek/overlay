@@ -54,7 +54,7 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
   const tagsMode = readDriverTagsMode(settings);
 
   const previous = useRef<LeaderboardView | null>(null);
-  const { view, header, sim } = useTelemetry((frame) => {
+  const { view, header, sim, soloRacing } = useTelemetry((frame) => {
     const next = reuseView(
       previous.current,
       leaderboardView(frame, {
@@ -79,9 +79,14 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
     return {
       view: next,
       sim: frame?.state.sim ?? null,
+      soloRacing: frame?.state.session.teamRacing === false,
       header: sessionHeader ? infoItems(frame, headerIds, infoContext) : [],
     };
   }, 5);
+
+  // Outside team events the sim repeats the driver's name as the team name: show the driver only.
+  // Unknown (null: LMU, demo data) keeps the chosen display.
+  const nameDisplay = soloRacing ? "driver" : table.nameDisplay;
 
   const fields = useMemo(
     () => combineLicenceFields(fieldsForSim(settings.common.fields, sim), combinedLicencePill),
@@ -102,7 +107,7 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
     () =>
       driverColumns({
         prefs,
-        nameDisplay: table.nameDisplay,
+        nameDisplay,
         nameFormat: table.nameFormat,
         gapDecimals: table.gapDecimals,
         lapDecimals: table.lapDecimals,
@@ -126,7 +131,7 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
       rowTones,
       inlineFlagBadge,
       combinedLicencePill,
-      table.nameDisplay,
+      nameDisplay,
       table.nameFormat,
       table.gapDecimals,
       table.lapDecimals,
@@ -175,7 +180,7 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
     <div
       ref={fit.ref}
       className={
-        table.nameDisplay === "team-over-driver"
+        nameDisplay === "team-over-driver"
           ? "panel leaderboard leaderboard--stacked-names"
           : "panel leaderboard"
       }

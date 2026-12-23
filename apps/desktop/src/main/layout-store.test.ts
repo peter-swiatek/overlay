@@ -14,6 +14,7 @@ import {
   isReachable,
   parseLayout,
   placeInWorkArea,
+  settleSize,
   planWindowChanges,
   resizeBounds,
   scaleBounds,
@@ -28,6 +29,7 @@ const manifest = (id: string): OverlayManifest => {
   return found;
 };
 const relative = manifest("relative");
+const incidentBar = OVERLAY_MANIFESTS.find((m) => m.id === "incident-bar")!;
 const inputs = manifest("inputs");
 const primary = { x: 0, y: 0, width: 1920, height: 1040 };
 
@@ -215,20 +217,78 @@ describe("defaultBounds / initialBounds", () => {
     });
   });
 
-  it("falls back to defaults when the stored bounds are off screen", () => {
-    const stored = { x: -5000, y: 10, width: 400, height: 300 };
-    expect(initialBounds(inputs, stored, 100, [primary], primary)).toEqual({
-      x: 40,
-      y: 910,
-      width: 556,
-      height: 120,
-    });
+  it("opens at the default position, keeping size and home, when the display is gone", () => {
+    const stored = { x: -5000, y: 10, width: 600, height: 130 };
+    const placed = initialBounds(inputs, stored, 100, [primary], primary);
+    expect(placed).toEqual({ x: 40, y: 910, width: 600, height: 130, home: { x: -5000, y: 10 } });
+    // The display is back: so is the position.
+    const left = { x: -5120, y: 0, width: 2560, height: 1440 };
+    expect(initialBounds(inputs, placed, 100, [primary, left], primary)).toEqual(stored);
+  });
+
+  it("keeps a thin overlay where it was put", () => {
+    const stored = { x: 300, y: 250, width: 360, height: 24 };
+    expect(initialBounds(incidentBar, stored, 100, [primary], primary)).toEqual(stored);
+  });
+
+  it("keeps an overlay over the taskbar, off the edge or across two displays", () => {
+    const area = { ...primary, height: 1032 };
+    const right = { x: 1920, y: 0, width: 1920, height: 1080 };
+    for (const at of [
+      { x: 300, y: 780 },
+      { x: 300, y: 900 },
+      { x: 1700, y: 100 },
+      { x: -20, y: -10 },
+    ]) {
+      const stored = { ...at, width: 424, height: 300 };
+      expect(initialBounds(relative, stored, 100, [primary, right], area)).toEqual(stored);
+    }
   });
 
   it("moves up to fit the work area, keeping the default size", () => {
     const small = { x: 0, y: 0, width: 800, height: 700 };
     const b = initialBounds(relative, undefined, 100, [small], small);
     expect(b).toEqual({ x: 40, y: 400, width: relative.defaultSize.width, height: 300 });
+  });
+});
+
+describe("settleSize", () => {
+  const displays = [{ x: 0, y: 0, width: 1920, height: 1080 }];
+  const at = { x: 300, y: 780, width: 424, height: 300 };
+
+  it("goes back to the user's position once the content fits again", () => {
+    const grown = settleSize(at, undefined, { width: 424, height: 400 }, displays);
+    expect(grown).toEqual({ x: 300, y: 680, width: 424, height: 400, home: { x: 300, y: 780 } });
+    expect(settleSize(grown, grown.home, { width: 424, height: 300 }, displays)).toEqual(at);
+  });
+
+  it("does not move a window that shrinks or has room to grow", () => {
+    expect(settleSize(at, undefined, { width: 424, height: 200 }, displays)).toEqual({
+      ...at,
+      height: 200,
+    });
+    const high = { ...at, y: 100 };
+    expect(settleSize(high, undefined, { width: 424, height: 400 }, displays)).toEqual({
+      ...high,
+      height: 400,
+    });
+  });
+
+  it("moves only the edge that changed", () => {
+    const off = { ...at, x: 1700 };
+    expect(settleSize(off, undefined, { width: 424, height: 310 }, displays)).toMatchObject({
+      x: 1700,
+      y: 770,
+    });
+  });
+
+  it("keeps a home on a display that is not connected", () => {
+    const home = { x: 3000, y: 100 };
+    expect(settleSize(at, home, { width: 424, height: 250 }, displays)).toEqual({
+      ...at,
+      height: 250,
+      home,
+    });
   });
 });
 

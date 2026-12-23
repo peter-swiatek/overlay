@@ -356,7 +356,7 @@ describe("MockSource", () => {
       expect(st.player.teamIncidentCount).toBe(st.player.incidentCount);
       expect(st.session.incidentLimit).toBe(25);
       expect(st.session.incidentPenaltyLimit).toBe(17);
-      expect(st.session.teamRacing).toBe(false);
+      expect(st.session.teamRacing).toBeNull();
     }
   });
 
