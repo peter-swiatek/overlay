@@ -11,7 +11,7 @@ export interface DriversAround {
 
 export interface LeaderboardSection {
   key: string;
-  /** Class name ("Class" when unknown); "" in a single-class session. */
+  /** Class name ("Class" when unknown); shown also when it is the only class. */
   label: string;
   colour: string | null;
   /** Cars in the class before "Drivers around" filtering. */
@@ -22,7 +22,7 @@ export interface LeaderboardSection {
 }
 
 export interface LeaderboardView {
-  /** One section per class in multi-class sessions, ordered by the overall position of each class leader; one unlabelled section otherwise. */
+  /** One section per class (also when there is only one), ordered by the overall position of each class leader. */
   sections: LeaderboardSection[];
   multiClass: boolean;
   /** carIdx of each shown row that follows skipped rows of its class (draw a separator above it). */
@@ -109,11 +109,11 @@ export function leaderboardView(
       previous = index;
     }
     sections.push({
-      key: multiClass ? `class:${key}` : "all",
-      label: multiClass ? (ordered[0]?.className ?? "Class") : "",
-      colour: multiClass
-        ? (ordered.find((r) => r.classColour !== null)?.classColour ?? null)
-        : null,
+      // Every class gets its header, even when it is the only one (single-class events, or a
+      // multi-class event with one class on track).
+      key: `class:${key}`,
+      label: ordered.find((r) => r.className)?.className ?? "Class",
+      colour: ordered.find((r) => r.classColour !== null)?.classColour ?? null,
       total: ordered.length,
       sof: frame?.derived.standings?.classSof[key] ?? null,
       rows: shown,

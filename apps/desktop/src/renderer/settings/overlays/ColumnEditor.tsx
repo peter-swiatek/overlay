@@ -130,7 +130,11 @@ export function ColumnEditor({
                   Hidden: too narrow
                 </em>
               )}
-              {def?.help && <small className="ov-col-help">{def.help}</small>}
+              {def?.help && (
+                <small className="ov-col-help" title={def.help}>
+                  {def.help}
+                </small>
+              )}
             </span>
             <Toggle
               label={`Show ${label}`}
@@ -143,17 +147,19 @@ export function ColumnEditor({
                 type="button"
                 aria-label={`Move up ${label}`}
                 disabled={index === 0}
+                title="Move up"
                 onClick={() => onFields(moveField(fields, index, index - 1))}
               >
-                Move up
+                ▲
               </button>
               <button
                 type="button"
                 aria-label={`Move down ${label}`}
                 disabled={index === fields.length - 1}
+                title="Move down"
                 onClick={() => onFields(moveField(fields, index, index + 1))}
               >
-                Move down
+                ▼
               </button>
             </span>
             <Slider
@@ -173,11 +179,13 @@ export function ColumnEditor({
             )}
             <button
               type="button"
+              className="ov-col-default"
               aria-label={`Default width of ${label}`}
+              title="Default width"
               disabled={config.widthPct === null}
               onClick={() => onFields(setFieldPatch(fields, config.id, { widthPct: null }))}
             >
-              Default
+              ↺
             </button>
           </div>
         );

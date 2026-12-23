@@ -68,16 +68,34 @@ describe("pills", () => {
     const unknown = renderToStaticMarkup(<LicencePill licence={null} />);
     expect(unknown).toBe('<span class="ov-pill ov-pill--plain">--</span>');
   });
-  it("takes every licence colour, Pro included, from its locked variable", () => {
-    expect(css).toContain("--lic-color: var(--ov-locked-licence-pro)");
-    expect(css).not.toContain("#475569");
-    expect(css).toMatch(
-      /\.ov-pill--lic-c \.ov-lic-ltr,\s*\.ov-pill--lic-d \.ov-lic-ltr\s*\{\s*color: #0b0d12;/,
+  it("draws a solid licence tab on a tinted body, and a see-through iRating tile", () => {
+    for (const l of ["a", "b", "c", "d", "r"]) {
+      expect(css).toContain(`--lic-color: var(--ov-locked-licence-${l})`);
+    }
+    // Pro's locked colour is near-black, so its tag uses a slate fill.
+    expect(css).toMatch(/\.ov-pill--lic-pro,\s*\.ov-tone--pro\s*\{\s*--lic-color: #4b5563;/);
+    expect(css).toMatch(/\.ov-lic-ltr,\s*\.ov-pair-sr\s*\{\s*background: var\(--lic-color\);/);
+    expect(css).toContain("background: color-mix(in srgb, var(--lic-color) 24%, #14151a)");
+    const ir = /\.ov-pill--ir \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(ir).toContain("background: color-mix(in srgb, var(--ov-text) 12%, transparent)");
+    expect(ir).toContain("border-radius: 3px");
+  });
+  it("draws the car number plate in the class colour, locked to Chakra Petch", () => {
+    expect(renderToStaticMarkup(<CarNumberBadge carNumber="16" variant="plate" />)).toBe(
+      '<span class="ov-car-plate">16</span>',
     );
-    expect(css).toContain("padding-inline: 0.44em 0.34em");
-    expect(css).toContain("min-width: 1.62em");
-    expect(css).toContain("padding-inline: 0.4em 0.5em");
-    expect(css).not.toContain("0.62em");
+    // Three digits are set smaller so the plate keeps its width.
+    expect(renderToStaticMarkup(<CarNumberBadge carNumber="888" variant="plate" />)).toBe(
+      '<span class="ov-car-plate"><span class="ov-car-plate__num--long">888</span></span>',
+    );
+    expect(renderToStaticMarkup(<CarNumberBadge carNumber="888" />)).toBe(
+      '<span class="ov-car-num">888</span>',
+    );
+    const rule = /\.ov-car-plate \{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toContain('font-family: "Chakra Petch", sans-serif');
+    expect(rule).toContain("font-style: italic");
+    expect(rule).toContain("color: var(--class-color, var(--ov-text))");
+    expect(rule).toContain("calc(100% - var(--plate-h) * 0.205) 100%");
   });
   it("draws flag badges as 3px rounded rectangles, not pills", () => {
     const rule = /\.ov-badge-flag \{[^}]*\}/.exec(css)?.[0] ?? "";
@@ -88,14 +106,14 @@ describe("pills", () => {
     const tinted = renderToStaticMarkup(<IRatingPill iRating={1550} licence="C 2.00" tinted />);
     expect(tinted).toContain("1.6k");
     expect(tinted).toContain("ov-pill--ir-tinted");
-    expect(tinted).toContain("var(--ov-locked-licence-c)");
-    expect(tinted).toContain("color:#000000");
+    expect(tinted).toContain("ov-tone--c");
+    expect(tinted).toContain('<span class="ov-pair-sr">2.00</span>');
     const plain = renderToStaticMarkup(
       <IRatingPill iRating={980} licence="C 2.00" tinted={false} />,
     );
     expect(plain).toContain('<span class="ov-ir-val">980</span>');
     expect(plain).toContain("ov-pill ov-pill--ir");
-    expect(plain).not.toContain("licence-c");
+    expect(plain).not.toContain("ov-tone--");
     expect(plain).not.toContain("ov-pill--ir-tinted");
     expect(renderToStaticMarkup(<IRatingPill iRating={980} tinted />)).not.toContain("tinted");
   });
@@ -115,7 +133,7 @@ describe("pills", () => {
       <IRatingPill iRating={2400} licence="A 3.0" tinted change={4} />,
     );
     expect(tintedUp).toContain("ov-ir-delta--up");
-    expect(tintedUp).toContain("var(--ov-locked-licence-a)");
+    expect(tintedUp).toContain("ov-tone--a");
   });
   it("renders fixed-size iRating pills", () => {
     const narrow = renderToStaticMarkup(
@@ -143,7 +161,7 @@ describe("pills", () => {
   it("sizes the fixed pills in CSS with a right-justified change block", () => {
     expect(css).toMatch(/\.ov-pill--ir-narrow\s*\{[^}]*width:/);
     expect(css).toMatch(/\.ov-pill--ir-wide\s*\{[^}]*width:/);
-    expect(css).toMatch(/\.ov-ir-delta--fixed\s*\{[^}]*justify-content:\s*flex-end/);
+    expect(css).toMatch(/\.ov-pill--ir-wide\s*\{[^}]*justify-content:\s*center/);
   });
   it("renders the car count with a decorative helmet before the number", () => {
     const html = renderToStaticMarkup(<CarCount count={12} />);

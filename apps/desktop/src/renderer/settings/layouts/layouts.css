@@ -1,4 +1,4 @@
-/* Overlay groups page */
+/* Layouts page */
 .grp-intro {
   margin: -8px 0 14px;
 }
@@ -176,4 +176,570 @@
 }
 .grp-value {
   font-weight: 600;
+}
+
+/* Current session: one compact strip. */
+.grp-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+}
+.grp-now {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.grp-now-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0;
+}
+.grp-now-facts dt {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.grp-now-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.grp-now-auto {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+}
+.grp-now-auto label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.grp-now-auto .ctl-toggle {
+  flex: none;
+}
+.lay-using {
+  color: var(--muted);
+}
+.lay-using em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin-left: 6px;
+}
+
+/* Group list beside the picked group. */
+.grp-page {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.grp-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+}
+.grp-nav {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.grp-nav button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.grp-nav button:hover,
+.grp-nav button[aria-current="true"] {
+  background: var(--panel);
+}
+.grp-nav button[aria-current="true"] {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.grp-nav-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.grp-nav-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border);
+  flex: none;
+}
+.grp-nav button[data-active] .grp-nav-dot {
+  background: var(--ok);
+}
+.grp-nav-now {
+  margin-left: auto;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ok);
+}
+.grp-nav-sum {
+  padding-left: 14px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grp-new-note {
+  margin: 0;
+  font-size: 11px;
+}
+.grp-card[hidden] {
+  display: none;
+}
+.grp-delete {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--err);
+  cursor: pointer;
+}
+.grp-delete:hover {
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+}
+@media (max-width: 760px) {
+  .grp-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grp-side {
+    position: static;
+  }
+}
+
+/* Layout list sections, one per game. */
+.lay-section + .lay-section {
+  margin-top: 8px;
+}
+.lay-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lay-count {
+  font-size: 10px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--text);
+}
+.lay-nav-edit {
+  color: #b45309;
+}
+
+/* Condition rows: label and hint left, control right. */
+.lay-row {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+.lay-row-label {
+  display: flex;
+  flex-direction: column;
+}
+.lay-row-label small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.lay-row-control .grp-chips {
+  justify-content: flex-start;
+}
+.lay-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.lay-any {
+  font-style: italic;
+  color: var(--muted);
+}
+.lay-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lay-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.lay-tag-name {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: text;
+}
+.lay-tag-input {
+  font: inherit;
+  width: 200px;
+  border: 0;
+  outline: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--panel);
+  color: inherit;
+}
+.lay-tag-remove {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.lay-tag-remove:hover {
+  color: var(--err);
+}
+.lay-link {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.lay-link-quiet {
+  font-weight: 400;
+  color: var(--muted);
+}
+.lay-link:hover {
+  text-decoration: underline;
+}
+.lay-type {
+  width: 240px;
+  padding: 3px 8px;
+}
+.lay-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lay-status-on {
+  color: var(--ok);
+}
+.lay-status-edit {
+  color: #b45309;
+}
+
+/* "+ New layout" and its menu. */
+.lay-new {
+  position: relative;
+  margin-top: 8px;
+}
+.lay-new > .ctl-button {
+  width: 100%;
+}
+.lay-menu {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+.lay-menu button {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+}
+.lay-menu button:hover,
+.lay-menu .lay-menu-hl {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.lay-menu small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lay-menu hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 4px 0;
+}
+
+/* The bar while one layout's positions are being edited. */
+.lay-editbar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f59e0b;
+  color: #1b1d22;
+}
+.lay-editbar-actions {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .lay-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
+/* A layout's sections. */
+.lay-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 12px 0 0;
+  border-bottom: 1px solid var(--border);
+}
+.lay-tabs button {
+  font: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.lay-tabs button[aria-selected="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+[role="tabpanel"][hidden] {
+  display: none;
+}
+
+/* Overlays & settings: the list beside the picked overlay's editor. */
+.lay-ovpage {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 10px;
+  align-items: start;
+}
+.lay-ovlist {
+  position: sticky;
+  top: 0;
+}
+.lay-ovlist h4 {
+  margin: 8px 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lay-ovlist h4:first-child {
+  margin-top: 0;
+}
+.lay-ovlist ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lay-ovlist .lay-ov {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.lay-ovlist .lay-ov input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.lay-ovlist .lay-ov[aria-current="true"] {
+  background: var(--bg);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.lay-ov-pick {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lay-ov[aria-current="true"] .lay-ov-pick {
+  font-weight: 600;
+}
+.lay-own-tag {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #b45309;
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+.lay-ovedit {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.lay-editor-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.lay-editor-switch .ov-layout-note {
+  margin: 0;
+}
+.lay-seg {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.lay-seg button {
+  font: inherit;
+  font-size: 12.5px;
+  color: inherit;
+  background: var(--panel);
+  border: 0;
+  border-left: 1px solid var(--border);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.lay-seg button:first-child {
+  border-left: 0;
+}
+.lay-seg button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.lay-seg button:last-child[aria-pressed="true"] {
+  background: #f59e0b;
+  color: #1b1d22;
+}
+
+/* Copy to layout (Overlays page). */
+.lay-copy {
+  position: relative;
+}
+.lay-copy-menu {
+  left: auto;
+  right: 0;
+  width: 320px;
+}
+.lay-copy-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.lay-copy-head small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.lay-copy-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.lay-copy-row:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.lay-copy-row input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.lay-copy-row em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  color: #b45309;
+}
+.lay-copy-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px;
 }

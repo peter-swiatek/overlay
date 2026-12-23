@@ -19,6 +19,7 @@ import {
 import { fitAxisOf, fitMinSize, fitsHeight, gripDelta, planContentFit } from "./content-fit";
 import {
   boundsNextTo,
+  clampSize,
   clampToWorkArea,
   defaultBounds,
   INSTANCE_GAP_PX,
@@ -33,8 +34,10 @@ import {
   scaleBoundsWithChrome,
   scaleContentMin,
   scaleSize,
+  settleSize,
   TITLE_BAR_PX,
   type Layout,
+  type Point,
   type StoredBounds,
 } from "./layout";
 import type { OverlaySettingsStore } from "./overlay-settings-store";
@@ -72,6 +75,11 @@ interface OpenOverlay {
   scalePct: number;
   /** The smallest size the content reported it needs (window DIPs); zero until it reports. */
   contentMin: Size;
+  /**
+   * The natural size the content last reported (window DIPs); null until it reports. The content
+   * reports only changes, so a window resized for another reason is fitted from this.
+   */
+  natural: Size | null;
   /** The table font this window last reported (table overlays only). */
   metrics: TableMetrics | null;
   /** Window minimum width (DIPs at scalePct) from the never-hidden columns; 0 until known. */
@@ -244,13 +252,53 @@ export class OverlayManager {
     }
   }
 
-  /** Writes new bounds for an overlay, keeping its recorded fit width and option size. */
-  private store(id: string, bounds: Bounds, scalePct: number): void {
+  /**
+   * Writes new bounds for an overlay, keeping its recorded fit width and option size. `home` is
+   * set only by the app's own changes that show the window away from where the user put it; a
+   * drag or a grip resize has none, which makes the new position the user's.
+   */
+  private store(id: string, bounds: Bounds, scalePct: number, home?: Point): void {
     const prev = this.layout[id];
-    const next: StoredBounds = { ...bounds, scalePct };
+    const { x, y, width, height } = bounds;
+    const next: StoredBounds = { x, y, width, height, scalePct };
+    if (home) next.home = home;
     if (prev?.fitWidth !== undefined) next.fitWidth = prev.fitWidth;
     if (prev?.sizedFor !== undefined) next.sizedFor = prev.sizedFor;
     this.layout[id] = next;
+  }
+
+  /** Whole displays, not work areas: overlays sit on top of the taskbar. */
+  private displays(): Bounds[] {
+    return screen.getAllDisplays().map((d) => d.bounds);
+  }
+
+  /**
+   * An open window's bounds for a fit: its live size at its saved position. The live position is
+   * used only when the saved one is not on any display now (Windows moved the window when its
+   * display went away); the saved one then stays the user's.
+   */
+  private currentBounds(entry: OpenOverlay): Bounds & { home?: Point } {
+    const live = entry.win.getBounds();
+    const stored = this.layout[entry.id];
+    if (!stored) return live;
+    const { x, y, home } = stored;
+    const saved = { x, y, width: live.width, height: live.height };
+    if (!isReachable(saved, this.displays())) return { ...live, home: home ?? { x, y } };
+    return home ? { ...saved, home } : saved;
+  }
+
+  /** Gives an open window a size the app chose, keeping the user's position (see settleSize). */
+  private resizeByApp(entry: OpenOverlay, size: Size): void {
+    const { home, ...current } = this.currentBounds(entry);
+    const next = settleSize(
+      current,
+      home,
+      { width: size.width, height: size.height },
+      this.displays(),
+    );
+    const { home: nextHome, ...bounds } = next;
+    entry.win.setBounds(bounds);
+    this.store(entry.id, bounds, entry.scalePct, nextHome);
   }
 
   private metricsFor(id: string): TableMetrics | null {
@@ -277,15 +325,14 @@ export class OverlayManager {
       entry.tableMinWidth = target.minWidth;
       const min = this.minOf(entry);
       entry.win.setMinimumSize(...minArgs(min));
-      const bounds = entry.win.getBounds();
+      const bounds = this.currentBounds(entry);
       const plan = planAutoWidth({
         bounds,
         storedFitWidth: prevFit,
         target,
-        area: screen.getDisplayMatching(bounds).workArea,
+        area: screen.getDisplayMatching(bounds).bounds,
       });
-      if (plan.bounds) entry.win.setBounds(plan.bounds);
-      this.store(id, plan.bounds ?? bounds, entry.scalePct);
+      if (plan.bounds) this.resizeByApp(entry, plan.bounds);
       const stored = this.layout[id];
       if (stored && plan.fitWidth !== undefined) stored.fitWidth = plan.fitWidth;
       if (plan.bounds || plan.fitWidth !== prevFit) this.scheduleSave();
@@ -299,7 +346,7 @@ export class OverlayManager {
       bounds: stored,
       storedFitWidth: prevFit,
       target: storedTarget,
-      area: screen.getDisplayMatching(stored).workArea,
+      area: screen.getDisplayMatching(stored).bounds,
     });
     if (plan.bounds || plan.fitWidth !== prevFit) {
       const next: StoredBounds = { ...stored, ...(plan.bounds ?? {}) };
@@ -317,20 +364,25 @@ export class OverlayManager {
     const entry = this.open.get(id);
     const stored = this.layout[id];
     const live = entry && !entry.win.isDestroyed() ? entry.win : undefined;
-    const bounds = live?.getBounds() ?? stored;
+    const bounds = entry && live ? this.currentBounds(entry) : stored;
     if (!bounds) return;
     const plan = planOptionSize({
       manifest,
       settings,
       sizedFor: stored?.sizedFor,
       bounds,
-      area: screen.getDisplayMatching(bounds).workArea,
+      area: screen.getDisplayMatching(bounds).bounds,
       chromePx: this.chromeFor(id),
       keepHeight: fitsHeight(fitAxisOf(manifest, settings.options)),
     });
     if (plan.bounds) {
-      live?.setBounds(plan.bounds);
-      this.store(id, plan.bounds, entry?.scalePct ?? settings.common.scalePct);
+      if (entry && live) {
+        this.resizeByApp(entry, plan.bounds);
+      } else {
+        const size = { width: plan.bounds.width, height: plan.bounds.height };
+        const { home, ...next } = settleSize(bounds, stored?.home, size, this.displays());
+        this.store(id, next, settings.common.scalePct, home);
+      }
     }
     const now = this.layout[id];
     if (now && now.sizedFor !== plan.sizedFor) {
@@ -382,7 +434,7 @@ export class OverlayManager {
 
   private create(id: string, manifest: OverlayManifest, settings: OverlayInstanceSettings): void {
     const scalePct = settings.common.scalePct;
-    const workAreas = screen.getAllDisplays().map((d) => d.workArea);
+    const displays = this.displays();
     const primary = screen.getPrimaryDisplay().workArea;
     const n = instanceNumber(id);
     if (!this.layout[id] && n >= 2) {
@@ -407,7 +459,9 @@ export class OverlayManager {
             ...scaleBounds(stored, stored.scalePct, scalePct, manifest.minSize),
           }
         : stored;
-    let bounds = initialBounds(manifest, sized, scalePct, workAreas, primary);
+    const placed = initialBounds(manifest, sized, scalePct, displays, primary);
+    const { home } = placed;
+    let bounds: Bounds = { x: placed.x, y: placed.y, width: placed.width, height: placed.height };
     const spec = manifest.sizeByOption;
     const optionValue = spec ? settings.options[spec.key] : undefined;
     const optionSize =
@@ -418,11 +472,12 @@ export class OverlayManager {
       const chrome = settings.common.showTitleBar ? TITLE_BAR_PX : 0;
       bounds = placeInWorkArea(
         { ...bounds, width: scaled.width, height: scaled.height + chrome },
-        workAreas.find((a) => isReachable(bounds, [a])) ?? primary,
+        primary,
         scaleSize(manifest.minSize, scalePct),
       );
     }
     const layoutEntry: StoredBounds = { ...bounds, scalePct };
+    if (home) layoutEntry.home = home;
     if (sized?.fitWidth !== undefined) layoutEntry.fitWidth = sized.fitWidth;
     if (sized?.sizedFor !== undefined) layoutEntry.sizedFor = sized.sizedFor;
     else if (optionSize && !stored && typeof optionValue === "string") {
@@ -444,6 +499,7 @@ export class OverlayManager {
       manifest,
       scalePct,
       contentMin: { width: 0, height: 0 },
+      natural: null,
       metrics: null,
       tableMinWidth: 0,
     });
@@ -494,7 +550,7 @@ export class OverlayManager {
     if (!entry) return;
     this.open.delete(id);
     if (!entry.win.isDestroyed()) {
-      this.store(id, entry.win.getBounds(), entry.scalePct);
+      // The saved bounds are up to date: every drag, resize and fit is stored as it happens.
       entry.win.close();
     }
     this.flushSave();
@@ -511,7 +567,7 @@ export class OverlayManager {
     clearTimeout(this.saveTimer);
     this.saveTimer = undefined;
     this.layout = structuredClone(next);
-    const workAreas = screen.getAllDisplays().map((d) => d.workArea);
+    const displays = this.displays();
     const primary = screen.getPrimaryDisplay().workArea;
     for (const entry of this.open.values()) {
       const { id, win, manifest, scalePct } = entry;
@@ -525,15 +581,17 @@ export class OverlayManager {
         stored.scalePct === scalePct
           ? stored
           : { ...stored, ...scaleBounds(stored, stored.scalePct, scalePct, manifest.minSize) };
-      const placed = initialBounds(manifest, sized, scalePct, workAreas, primary);
-      const min = this.minOf(entry);
-      const bounds = growToMin(placed, min, screen.getDisplayMatching(placed).workArea);
+      const placed = initialBounds(manifest, sized, scalePct, displays, primary);
+      const size = clampSize({ width: placed.width, height: placed.height }, this.minOf(entry));
+      const { home, ...bounds } = settleSize(placed, placed.home, size, displays);
       win.setBounds(bounds);
-      this.store(id, bounds, scalePct);
+      this.store(id, bounds, scalePct, home);
     }
-    for (const id of this.open.keys()) {
+    for (const [id, entry] of this.open) {
       this.applyFit(id);
       this.applyOptionSize(id);
+      // The layout's saved height can be from other rows or row heights than those shown now.
+      if (!entry.win.isDestroyed()) this.applyContentFit(entry);
     }
     this.flushSave();
   }
@@ -542,8 +600,8 @@ export class OverlayManager {
     const toPct = settings.common.scalePct;
     const { win, manifest, id } = entry;
     if (win.isDestroyed()) return;
-    const current = win.getBounds();
-    const area = screen.getDisplayMatching(current).workArea;
+    const current = this.currentBounds(entry);
+    const area = screen.getDisplayMatching(current).bounds;
     // The title bar, when shown in flow, is fixed px: only the content under it scales.
     const chrome = this.deps.overlaySettings.get(id)?.common.showTitleBar ? TITLE_BAR_PX : 0;
     // The reported content minimum was measured at the old scale; it is re-measured shortly.
@@ -573,8 +631,7 @@ export class OverlayManager {
     );
     entry.scalePct = toPct;
     win.setMinimumSize(...minArgs(min));
-    win.setBounds(next);
-    this.store(id, next, toPct);
+    this.resizeByApp(entry, next);
     // Record the fit at the new scale so a later unrelated change does not refit.
     const stored = this.layout[id];
     if (stored && target?.fitWidth != null) stored.fitWidth = target.fitWidth;
@@ -627,7 +684,7 @@ export class OverlayManager {
     if (id === undefined || !entry || entry.win.isDestroyed()) return;
     const min = this.minOf(entry);
     const current = entry.win.getBounds();
-    const area = screen.getDisplayMatching(current).workArea;
+    const area = screen.getDisplayMatching(current).bounds;
     // Edges that follow the content ignore the drag (they would snap back on the next fit).
     const delta = gripDelta(fitAxisOf(entry.manifest, this.optionsOf(entry.id)), dx, dy);
     const next = clampToWorkArea(resizeBounds(current, delta.dx, delta.dy, min), area, min);
@@ -645,12 +702,9 @@ export class OverlayManager {
     entry.contentMin = reported;
     const min = this.minOf(entry);
     entry.win.setMinimumSize(...minArgs(min));
-    const current = entry.win.getBounds();
+    const current = this.currentBounds(entry);
     if (current.width >= min.width && current.height >= min.height) return;
-    const area = screen.getDisplayMatching(current).workArea;
-    const next = growToMin(current, min, area);
-    entry.win.setBounds(next);
-    this.store(id, next, entry.scalePct);
+    this.resizeByApp(entry, clampSize(current, min));
     this.scheduleSave();
   }
 
@@ -679,22 +733,29 @@ export class OverlayManager {
     const natural = parseContentMin(payload);
     const id = this.idOfSender(sender);
     const entry = id === undefined ? undefined : this.open.get(id);
-    if (!natural || id === undefined || !entry || entry.win.isDestroyed()) return;
+    if (!natural || !entry || entry.win.isDestroyed()) return;
+    entry.natural = natural;
+    this.applyContentFit(entry);
+  }
+
+  /** Sets the content-driven edges of an open window to the content's last reported size. */
+  private applyContentFit(entry: OpenOverlay): void {
+    const { natural } = entry;
+    if (!natural) return;
     const axis = fitAxisOf(entry.manifest, this.optionsOf(entry.id));
     if (axis === "none") return;
     const min = this.minOf(entry);
     entry.win.setMinimumSize(...minArgs(min));
-    const current = entry.win.getBounds();
+    const current = this.currentBounds(entry);
     const next = planContentFit({
       axis,
       bounds: current,
       natural,
       min,
-      area: screen.getDisplayMatching(current).workArea,
+      area: screen.getDisplayMatching(current).bounds,
     });
     if (!next) return;
-    entry.win.setBounds(next);
-    this.store(id, next, entry.scalePct);
+    this.resizeByApp(entry, next);
     this.scheduleSave();
   }
 

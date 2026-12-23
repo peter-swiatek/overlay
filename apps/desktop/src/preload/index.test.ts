@@ -89,9 +89,15 @@ describe("preload API", () => {
     await api.layouts.setMatch("layout-1", { game: "lmu" });
     await api.layouts.setEnabled("layout-1", "relative", false);
     await api.layouts.setAutoSwitch(false);
+    await api.layouts.create({ game: "lmu" });
+    await api.layouts.editBegin("layout-1");
+    await api.layouts.editEnd(true);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsCreate, { game: "lmu" }, undefined);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsEditBegin, "layout-1");
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsEditEnd, true);
     expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsGet);
     expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsActivate, "layout-1");
-    expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsCreate);
+    expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsCreate, undefined, undefined);
     expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsDuplicate, "layout-1");
     expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsRename, "layout-1", "Race");
     expect(ipc.invoke).toHaveBeenCalledWith(IPC.layoutsRemove, "layout-1");

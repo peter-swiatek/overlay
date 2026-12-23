@@ -141,8 +141,7 @@ describe("driverColumns", () => {
     expect(driverRowStyle(r)).toEqual({ "--class-color": "#ffda59" });
     expect(driverRowStyle(row())).toBeUndefined();
     const html = cell("car-number", r);
-    expect(html).toContain("ov-car-num");
-    expect(html).toContain('<span class="ov-car-num">12</span>');
+    expect(html).toContain('<span class="ov-car-plate">12</span>');
     expect(html).not.toContain("#12");
     expect(cell("car-number", row({ carNumber: null }))).toContain("--");
   });
@@ -230,7 +229,7 @@ describe("driverColumns", () => {
     );
   });
 
-  it("heads the iRating column SR/IR and fills the pill with the licence colour when combined", () => {
+  it("heads the iRating column SR/IR and tints the chip with the licence colour when combined", () => {
     const cols = driverColumns({ ...CTX, combinedLicencePill: true });
     const ir = cols.find((c) => c.id === "irating");
     expect(ir?.label).toBe("SR/IR");
@@ -240,7 +239,7 @@ describe("driverColumns", () => {
     });
     expect(html).toContain("1.7k");
     expect(html).toContain("ov-pill--ir-tinted");
-    expect(html).toContain("var(--ov-locked-licence-b)");
+    expect(html).toContain("ov-tone--b");
     expect(driverColumns(CTX).find((c) => c.id === "irating")?.label).toBe("iR");
   });
 

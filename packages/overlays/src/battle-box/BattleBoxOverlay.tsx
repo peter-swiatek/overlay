@@ -80,6 +80,7 @@ export function BattleBoxOverlay({ settings }: OverlayProps) {
 
   const columns = useMemo((): TableColumn<BattleRow>[] => {
     const base = driverColumns({
+      carNumberStyle: "chip",
       prefs,
       nameDisplay: table.nameDisplay,
       nameFormat: table.nameFormat,

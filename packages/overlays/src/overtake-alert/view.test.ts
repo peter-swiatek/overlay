@@ -77,7 +77,7 @@ describe("overtakeView", () => {
     expect(ids(f, { maxRows: 3 })).toEqual([2, 1, 3]);
     expect(ids(f, { maxRows: 4, windowS: 10 })).toEqual([2, 1, 3, 4]);
     const rows = overtakeView(f, OPTIONS);
-    expect(rows.map((r) => r.gapText)).toEqual(["+1.2s", "+3.8s"]);
+    expect(rows.map((r) => r.gapText)).toEqual(["-1.2", "-3.8"]);
     expect(rows[0]?.progress).toBeCloseTo(0.76);
     expect(rows[1]?.progress).toBeCloseTo(0.24);
     expect(rows[0]).toMatchObject({
@@ -151,8 +151,9 @@ describe("overtakeView", () => {
 
 describe("gap text and progress", () => {
   it("shows one decimal with a plus and an s", () => {
-    expect(gapText(1.24)).toBe("+1.2s");
-    expect(gapText(3.75)).toBe("+3.8s");
+    expect(gapText(1.24)).toBe("-1.2");
+    expect(gapText(3.75)).toBe("-3.8");
+    expect(gapText(3.756, 2)).toBe("-3.76");
   });
 
   it("runs from 0 at the window limit to 1 at no gap, clamped", () => {
@@ -211,7 +212,7 @@ describe("sampleOvertakeRows", () => {
       [2, "10", "Nadia Quill", "A 3.00", 2500],
       [3, "15", "Kasper Holm", "A 3.00", 2700],
     ]);
-    expect(rows.map((r) => r.gapText)).toEqual(["+1.2s", "+3.8s"]);
+    expect(rows.map((r) => r.gapText)).toEqual(["-1.2", "-3.8"]);
     expect(rows[0]?.progress).toBeCloseTo(0.76);
     expect(sampleOvertakeRows(10)[1]?.progress).toBeCloseTo(0.62);
   });

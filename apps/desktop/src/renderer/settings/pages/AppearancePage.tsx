@@ -1,7 +1,7 @@
 import { THEME_WEIGHTS } from "@overlay/theme";
-import type { Theme, ThemeState, ThemeWeight, Typography } from "@overlay/theme/types";
+import type { ActiveTheme, Theme, ThemeState, ThemeWeight, Typography } from "@overlay/theme/types";
 import { IRatingPill, LicencePill } from "@overlay/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FontPicker } from "../appearance/FontPicker";
 import { WEIGHT_LABELS, fontWeightNote } from "../appearance/fonts";
 import { NewTheme } from "../appearance/NewTheme";
@@ -9,6 +9,7 @@ import { LockedColours } from "../appearance/LockedColours";
 import { ThemeEditorEntry } from "../appearance/editor";
 import { ThemeGallery } from "../appearance/ThemeGallery";
 import { ThemeScope } from "../appearance/ThemeScope";
+import { ThemeShowcase } from "../appearance/ThemeShowcase";
 import {
   activeTheme,
   applyActiveChanged,
@@ -33,6 +34,8 @@ export interface AppearanceFormProps {
   onState(next: ThemeState): void;
   /** Shared with the colour editor; omitted in tests. */
   writer?: ThemeWriter;
+  /** Draws a real overlay in the given theme; omitted in tests. */
+  renderPreview?(theme: ActiveTheme, label: string): ReactNode;
 }
 
 /** The page itself, separate from the IPC wiring so it renders with fake data. */
@@ -42,24 +45,39 @@ export function AppearanceForm(props: AppearanceFormProps) {
   const preset = isPreset(state, theme.id);
   const { typography } = state;
   const settleRef = useRef<(() => Promise<unknown>) | null>(null);
+  const [peekId, setPeekId] = useState<string | null>(null);
+  const peeked = [...state.presets, ...state.custom].find((t) => t.id === peekId) ?? null;
+  const shown = peeked ?? theme;
+  const label =
+    shown.id === theme.id ? `${shown.name} (active)` : `${shown.name}: click to use this theme`;
   return (
     <>
       <Section title="Theme">
-        <ThemeGallery
-          state={state}
-          onSelect={(id) => {
-            // A pending colour edit is saved to the theme it was made on first.
-            const settled = settleRef.current?.() ?? Promise.resolve();
-            void settled.then(() => props.onSelect(id));
-          }}
-        />
-        <NewTheme base={theme} preset={preset} onCreate={props.onCreate} />
-        <ThemeEditorEntry
-          state={state}
-          onState={props.onState}
-          writer={props.writer}
-          settleRef={settleRef}
-        />
+        <div className="ap-theme-layout">
+          <ThemeGallery
+            state={state}
+            onPeek={setPeekId}
+            onSelect={(id) => {
+              // A pending colour edit is saved to the theme it was made on first.
+              const settled = settleRef.current?.() ?? Promise.resolve();
+              void settled.then(() => props.onSelect(id));
+            }}
+          />
+          {props.renderPreview && (
+            <div className="ap-theme-preview">
+              {props.renderPreview({ theme: shown, typography }, label)}
+            </div>
+          )}
+        </div>
+        <div className="ap-actions">
+          <NewTheme base={theme} preset={preset} onCreate={props.onCreate} />
+          <ThemeEditorEntry
+            state={state}
+            onState={props.onState}
+            writer={props.writer}
+            settleRef={settleRef}
+          />
+        </div>
       </Section>
       <Section
         title="Typography"
@@ -171,6 +189,7 @@ export function AppearancePage() {
         window.overlayApi.theme.setTypography(patch).then(accept, fail);
       }}
       onCombinePills={(combinedLicencePill) => update({ appearance: { combinedLicencePill } })}
+      renderPreview={(active, label) => <ThemeShowcase theme={active} label={label} />}
     />
   );
 }

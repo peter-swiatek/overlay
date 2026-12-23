@@ -73,6 +73,23 @@ export interface AppInfo {
   isPackaged: boolean;
 }
 
+/** Where the app's update check is; shown in the tray and the main window. */
+export type UpdateState =
+  | { kind: "idle" }
+  | { kind: "checking" }
+  | { kind: "up-to-date" }
+  | { kind: "available"; version: string }
+  | { kind: "downloaded"; version: string }
+  | { kind: "error"; message: string };
+
+/** What the main window shows about updates. */
+export interface UpdateView {
+  /** False in local builds, which never update. */
+  enabled: boolean;
+  state: UpdateState;
+  allowPrerelease: boolean;
+}
+
 export interface ProcessMetric {
   type: string;
   count: number;
@@ -178,6 +195,23 @@ export const IPC = {
   layoutsSetAutoSwitch: "layouts:set-auto-switch",
   /** Main window only: takes a group id, an instance id and on/off. */
   layoutsSetEnabled: "layouts:set-enabled",
+  /** Main window only: edits one layout's positions on its own (takes the layout id). */
+  layoutsEditBegin: "layouts:edit-begin",
+  /** Main window only: ends editing; takes `keep` (false puts the layout back as it was). */
+  layoutsEditEnd: "layouts:edit-end",
+  /** Main window only: (layout id, instance id, on) gives an overlay its own settings in a layout. */
+  layoutsSetOwnSettings: "layouts:set-own-settings",
+  /** Main window only: (target layout id or "shared", instance id, settings patch). */
+  layoutsUpdateSettings: "layouts:update-settings",
+  /** Main window only: (instance id, layout ids, also the shared settings?). */
+  layoutsCopySettings: "layouts:copy-settings",
+  /** Main window only: the update view; check now; restart to install; include test builds. */
+  updatesGet: "updates:get",
+  updatesCheck: "updates:check",
+  updatesRestart: "updates:restart",
+  updatesSetPrerelease: "updates:set-prerelease",
+  /** Main to the main window: carries the new `UpdateView`. */
+  updatesChanged: "updates:changed",
   /** Main to the main window: carries the new `LayoutsState`. */
   layoutsChanged: "layouts:changed",
 } as const;
@@ -277,11 +311,22 @@ export interface OverlayApi {
     onStatus(callback: (status: TelemetryEvent) => void): () => void;
     onSourceChanged(callback: (view: TelemetrySourceView) => void): () => void;
   };
-  /** Main window only: the overlay groups and the automatic switch. Each call returns the new state. */
+  /** Main window only: the layouts and the automatic switch. Each call returns the new state. */
   layouts: {
     get(): Promise<LayoutsState>;
     activate(id: string): Promise<LayoutsState>;
-    create(): Promise<LayoutsState>;
+    /** A new layout with `match` as its conditions (none when left out). */
+    create(match?: Partial<LayoutMatch>, name?: string): Promise<LayoutsState>;
+    editBegin(id: string): Promise<LayoutsState>;
+    editEnd(keep: boolean): Promise<LayoutsState>;
+    setOwnSettings(id: string, instanceId: string, on: boolean): Promise<LayoutsState>;
+    /** `target`: a layout id (its own settings) or SHARED_SETTINGS. */
+    updateSettings(
+      target: string,
+      instanceId: string,
+      patch: OverlaySettingsPatch,
+    ): Promise<LayoutsState>;
+    copySettings(instanceId: string, layoutIds: string[], shared: boolean): Promise<LayoutsState>;
     duplicate(id: string): Promise<LayoutsState>;
     rename(id: string, name: string): Promise<LayoutsState>;
     remove(id: string): Promise<LayoutsState>;
@@ -290,6 +335,14 @@ export interface OverlayApi {
     /** Turns an overlay instance on or off in one group (at once on screen for the active group). */
     setEnabled(id: string, instanceId: string, on: boolean): Promise<LayoutsState>;
     onChanged(callback: (state: LayoutsState) => void): () => void;
+  };
+  /** Main window only: app updates, the same as the tray's update items. */
+  updates: {
+    get(): Promise<UpdateView>;
+    check(): Promise<UpdateView>;
+    restartToUpdate(): Promise<void>;
+    setAllowPrerelease(on: boolean): Promise<UpdateView>;
+    onChanged(callback: (view: UpdateView) => void): () => void;
   };
   restartApp(): Promise<void>;
   /** Main window only: quits the app. */

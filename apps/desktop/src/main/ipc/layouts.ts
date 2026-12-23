@@ -1,4 +1,5 @@
 import { ipcMain } from "electron";
+import type { OverlaySettingsPatch } from "@overlay/overlays/contract";
 import type { LayoutsState } from "../../shared/layout-types";
 import { IPC } from "../../shared/types";
 import type { LayoutSwitcher } from "../layout-switcher";
@@ -30,9 +31,46 @@ export function createLayoutIpcHandlers(
     [IPC.layoutsGet]: handle(IPC.layoutsGet, () => undefined),
     [IPC.layoutsActivate]: handle(
       IPC.layoutsActivate,
-      withId((id) => switcher.activate(id)),
+      withId((id) => {
+        // Picking another layout while one is being edited ends the edit (keeping it).
+        if (switcher.editingId !== null && switcher.editingId !== id) switcher.endEdit(true);
+        switcher.activate(id);
+      }),
     ),
-    [IPC.layoutsCreate]: handle(IPC.layoutsCreate, () => switcher.create()),
+    [IPC.layoutsCreate]: handle(IPC.layoutsCreate, (match, name) => switcher.create(match, name)),
+    [IPC.layoutsSetOwnSettings]: handle(
+      IPC.layoutsSetOwnSettings,
+      withId((id, instanceId, on) => {
+        if (typeof instanceId === "string" && typeof on === "boolean") {
+          switcher.setOwnSettings(id, instanceId, on);
+        }
+      }),
+    ),
+    [IPC.layoutsUpdateSettings]: handle(
+      IPC.layoutsUpdateSettings,
+      withId((target, instanceId, patch) => {
+        if (typeof instanceId === "string" && typeof patch === "object" && patch !== null) {
+          switcher.updateSettings(target, instanceId, patch as OverlaySettingsPatch);
+        }
+      }),
+    ),
+    [IPC.layoutsCopySettings]: handle(IPC.layoutsCopySettings, (instanceId, ids, shared) => {
+      if (
+        typeof instanceId === "string" &&
+        Array.isArray(ids) &&
+        ids.every((i) => typeof i === "string") &&
+        typeof shared === "boolean"
+      ) {
+        switcher.copySettings(instanceId, ids as string[], shared);
+      }
+    }),
+    [IPC.layoutsEditBegin]: handle(
+      IPC.layoutsEditBegin,
+      withId((id) => switcher.beginEdit(id)),
+    ),
+    [IPC.layoutsEditEnd]: handle(IPC.layoutsEditEnd, (keep) => {
+      if (typeof keep === "boolean") switcher.endEdit(keep);
+    }),
     [IPC.layoutsDuplicate]: handle(
       IPC.layoutsDuplicate,
       withId((id) => switcher.duplicate(id)),

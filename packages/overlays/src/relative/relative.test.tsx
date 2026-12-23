@@ -79,7 +79,7 @@ describe("relative manifest", () => {
     if (widths === null || widths.fitPx === null) throw new Error("table manifest");
     expect(relativeManifest.defaultSize).toEqual({ width: Math.ceil(widths.fitPx), height: 300 });
     expect(relativeManifest.defaultSize.width).toBeGreaterThan(470);
-    expect(relativeManifest.defaultSize.width).toBeLessThan(500);
+    expect(relativeManifest.defaultSize.width).toBeLessThan(510);
   });
 
   it("shows air, track, wetness and wind in the header by default", () => {
@@ -114,6 +114,24 @@ describe("relative manifest", () => {
 });
 
 describe("RelativeOverlay", () => {
+  it("shows the driver name only outside team events, whatever the name display", () => {
+    const f = frame();
+    for (const car of f.state.cars) {
+      car.driverName = "Max Example";
+      car.teamName = "Team Name";
+    }
+    const shown = (teamRacing: boolean | null, display: string): string => {
+      f.state.session.teamRacing = teamRacing;
+      return render(f, { "name-display": display });
+    };
+    for (const display of ["team", "driver-team"]) {
+      expect(shown(false, display)).toContain("M. Example");
+      expect(shown(false, display)).not.toContain("Team Name");
+      expect(shown(true, display)).toContain("Team Name");
+      expect(shown(null, display)).toContain("Team Name");
+    }
+  });
+
   it("renders rows in order with invented names and the own-row class on the focus car", () => {
     const html = render(frame());
     const order = ["Z. Świątkowska", "A. Testova"].map((n) => html.indexOf(n));

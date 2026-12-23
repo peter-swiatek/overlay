@@ -13,6 +13,7 @@ import {
   SIM_LABELS,
   offeredForGame,
   type LayoutMatch,
+  type LayoutOverlaySettings,
   type LayoutView,
 } from "../shared/layout-types";
 import { readJsonFile, writeJsonFileAtomic } from "./json-file";
@@ -20,7 +21,7 @@ import { parseLayout, type Layout } from "./layout";
 import { sameCarName } from "./layout-match";
 
 /**
- * One overlay group (stored as a layout): where every placed instance sits, which instances are
+ * One layout: where every placed instance sits, which instances are
  * on, and when the group is picked.
  */
 export interface StoredLayout {
@@ -30,6 +31,18 @@ export interface StoredLayout {
   /** Instance id to on/off. An instance missing here is off in this group. */
   enabled: Record<string, boolean>;
   bounds: Layout;
+  /**
+   * Instances with settings of their own in this layout (columns, options, size); every other
+   * instance uses the shared settings.
+   */
+  own: Record<string, LayoutOverlaySettings>;
+}
+
+export type { LayoutOverlaySettings };
+
+/** A layout's copy of an instance's settings, taken from the overlay settings. */
+export function layoutSettingsOf(settings: OverlayInstanceSettings): LayoutOverlaySettings {
+  return structuredClone({ common: settings.common, options: settings.options });
 }
 
 /** The contents of layouts.json. Version 2 added games, car types and the starter groups. */
@@ -39,6 +52,11 @@ export interface LayoutsFile {
   autoSwitch: boolean;
   /** The fallback group is always present (and stored first; the page lists it last). */
   layouts: StoredLayout[];
+  /**
+   * The shared settings of the instances the active layout has its own settings for (the overlay
+   * settings hold the active layout's copy meanwhile). Empty when it has none.
+   */
+  shared: Record<string, LayoutOverlaySettings>;
 }
 
 export const LAYOUTS_FILE_VERSION = 2;
@@ -48,7 +66,7 @@ function isObj(value: unknown): value is Record<string, unknown> {
 }
 
 export function emptyMatch(): LayoutMatch {
-  return { game: null, sessions: [], carTypes: [], cars: [] };
+  return { game: null, sessions: [], carTypes: [], classes: [], cars: [], tracks: [] };
 }
 
 /** A trimmed name of at most MAX_LAYOUT_NAME characters; undefined when empty or not a string. */
@@ -82,7 +100,7 @@ function parseGame(value: unknown): SimName | null {
   return LAYOUT_SIMS.find((s) => s === value) ?? null;
 }
 
-/** Car types are iRacing only: a Le Mans Ultimate group has none. */
+/** Car types are iRacing only: a Le Mans Ultimate layout has none. */
 function withoutLmuCarTypes(match: LayoutMatch): LayoutMatch {
   return match.game === "lmu" && match.carTypes.length > 0 ? { ...match, carTypes: [] } : match;
 }
@@ -100,7 +118,9 @@ export function parseMatch(value: unknown): LayoutMatch {
     game,
     sessions: pickKnown(value["sessions"], LAYOUT_SESSION_TYPES),
     carTypes: pickKnown(value["carTypes"], CAR_TYPES),
+    classes: parseCars(value["classes"]),
     cars: parseCars(value["cars"]),
+    tracks: parseCars(value["tracks"]),
   });
 }
 
@@ -112,7 +132,9 @@ export function patchMatch(current: LayoutMatch, patch: unknown): LayoutMatch {
     game: "game" in patch ? parsed.game : current.game,
     sessions: "sessions" in patch ? parsed.sessions : current.sessions,
     carTypes: "carTypes" in patch ? parsed.carTypes : current.carTypes,
+    classes: "classes" in patch ? parsed.classes : current.classes,
     cars: "cars" in patch ? parsed.cars : current.cars,
+    tracks: "tracks" in patch ? parsed.tracks : current.tracks,
   });
 }
 
@@ -128,6 +150,21 @@ function parseEnabled(
   return enabled;
 }
 
+/** Kept per instance that still exists; the overlay settings store validates them when applied. */
+function parseOwnSettings(
+  value: unknown,
+  manifests: readonly OverlayManifest[],
+): Record<string, LayoutOverlaySettings> {
+  if (!isObj(value)) return {};
+  const own: Record<string, LayoutOverlaySettings> = {};
+  for (const [id, s] of Object.entries(value)) {
+    if (!manifestForInstance(id, manifests) || !isObj(s)) continue;
+    if (!isObj(s["common"]) || !isObj(s["options"])) continue;
+    own[id] = structuredClone(s) as unknown as LayoutOverlaySettings;
+  }
+  return own;
+}
+
 function parseStoredLayout(
   value: unknown,
   manifests: readonly OverlayManifest[],
@@ -138,11 +175,12 @@ function parseStoredLayout(
   const isDefault = id === DEFAULT_LAYOUT_ID;
   return {
     id,
-    name: isDefault ? FALLBACK_GROUP_NAME : (parseLayoutName(value["name"]) ?? "Group"),
+    name: isDefault ? FALLBACK_GROUP_NAME : (parseLayoutName(value["name"]) ?? "Layout"),
     // The fallback group is used when nothing else matches; it has no conditions.
     match: isDefault ? emptyMatch() : parseMatch(value["match"]),
     enabled: parseEnabled(value["enabled"], manifests),
     bounds: parseLayout(value["bounds"], manifests),
+    own: parseOwnSettings(value["own"], manifests),
   };
 }
 
@@ -184,7 +222,14 @@ export function starterGroups(
     const enabled = Object.fromEntries(
       Object.keys(source.enabled).map((key) => [key, isOnIn({ ...source, match }, key, manifests)]),
     );
-    return { id, name: SIM_LABELS[game], match, enabled, bounds: structuredClone(source.bounds) };
+    return {
+      id,
+      name: SIM_LABELS[game],
+      match,
+      enabled,
+      bounds: structuredClone(source.bounds),
+      own: structuredClone(source.own),
+    };
   });
 }
 
@@ -204,12 +249,14 @@ export function migrateLayouts(
     match: emptyMatch(),
     enabled: enabledOf(settings),
     bounds: structuredClone(bounds),
+    own: {},
   };
   return {
     version: LAYOUTS_FILE_VERSION,
     activeId: DEFAULT_LAYOUT_ID,
     autoSwitch: true,
     layouts: [fallback, ...starterGroups(fallback, manifests, [DEFAULT_LAYOUT_ID])],
+    shared: {},
   };
 }
 
@@ -237,6 +284,15 @@ export function parseLayoutsFile(
     layouts.push(...starterGroups(def, manifests, [def.id]));
   }
   const activeId = raw["activeId"];
+  const active =
+    typeof activeId === "string" && layouts.some((l) => l.id === activeId)
+      ? activeId
+      : DEFAULT_LAYOUT_ID;
+  const activeOwn = layouts.find((l) => l.id === active)?.own ?? {};
+  // Shared copies are kept only for what the active layout has its own settings for.
+  const shared = Object.fromEntries(
+    Object.entries(parseOwnSettings(raw["shared"], manifests)).filter(([id]) => id in activeOwn),
+  );
   return {
     version: LAYOUTS_FILE_VERSION,
     activeId:
@@ -245,6 +301,7 @@ export function parseLayoutsFile(
         : DEFAULT_LAYOUT_ID,
     autoSwitch: raw["autoSwitch"] !== false,
     layouts,
+    shared,
   };
 }
 
@@ -256,8 +313,8 @@ export function nextLayoutId(ids: Iterable<string>): string {
   return `layout-${n}`;
 }
 
-/** "Group 1", "Group 2", ... : the first such name nobody uses yet. */
-export function nextLayoutName(names: Iterable<string>, base = "Group"): string {
+/** "Layout 1", "Layout 2", ... : the first such name nobody uses yet. */
+export function nextLayoutName(names: Iterable<string>, base = "Layout"): string {
   const taken = new Set([...names].map((n) => n.toLowerCase()));
   let n = 1;
   while (taken.has(`${base} ${n}`.toLowerCase())) n += 1;
@@ -277,6 +334,8 @@ export function layoutView(layout: StoredLayout): LayoutView {
     isDefault: layout.id === DEFAULT_LAYOUT_ID,
     match: structuredClone(layout.match),
     enabled: { ...layout.enabled },
+    ownSettings: Object.keys(layout.own),
+    own: structuredClone(layout.own),
   };
 }
 
@@ -385,23 +444,77 @@ export class LayoutsStore {
       match: structuredClone(source.match),
       enabled: { ...source.enabled },
       bounds: structuredClone(source.bounds),
+      own: structuredClone(source.own),
     });
     this.commit();
     return id;
   }
 
-  /** A new group that copies the active one, with a fresh name and no conditions. */
-  createFromActive(): string | undefined {
+  /**
+   * A new layout that copies the active one's positions and overlays, with `match` as its
+   * conditions (none by default) and `name` or a fresh "Layout <n>" name.
+   */
+  createFromActive(match?: unknown, name?: unknown): string | undefined {
     const id = this.duplicate(
       this.data.activeId,
-      nextLayoutName(this.data.layouts.map((l) => l.name)),
+      parseLayoutName(name) ?? nextLayoutName(this.data.layouts.map((l) => l.name)),
     );
     const created = id === undefined ? undefined : this.get(id);
     if (created) {
-      created.match = emptyMatch();
+      created.match = patchMatch(emptyMatch(), match);
+      // Overlays the new layout's game does not offer start off.
+      for (const key of Object.keys(created.enabled)) {
+        if (!isOnIn(created, key, this.options.manifests)) created.enabled[key] = false;
+      }
       this.commit();
     }
     return id;
+  }
+
+  /** The layout's own settings for an instance, or undefined when it uses the shared ones. */
+  ownOf(layoutId: string, instanceId: string): LayoutOverlaySettings | undefined {
+    return this.get(layoutId)?.own[instanceId];
+  }
+
+  /** Sets (or, with undefined, removes) a layout's own settings for an instance. */
+  setOwn(layoutId: string, instanceId: string, settings: LayoutOverlaySettings | undefined): void {
+    const layout = this.get(layoutId);
+    if (!layout || !manifestForInstance(instanceId, this.options.manifests)) return;
+    const had = instanceId in layout.own;
+    if (settings === undefined) {
+      if (!had) return;
+      delete layout.own[instanceId];
+    } else {
+      if (had && JSON.stringify(layout.own[instanceId]) === JSON.stringify(settings)) return;
+      layout.own[instanceId] = structuredClone(settings);
+    }
+    this.commit();
+  }
+
+  /** The shared settings kept aside while the active layout uses its own for `instanceId`. */
+  sharedOf(instanceId: string): LayoutOverlaySettings | undefined {
+    return this.data.shared[instanceId];
+  }
+
+  setShared(instanceId: string, settings: LayoutOverlaySettings | undefined): void {
+    if (settings === undefined) delete this.data.shared[instanceId];
+    else this.data.shared[instanceId] = structuredClone(settings);
+    this.commit();
+  }
+
+  /** The shared copies kept aside (see LayoutsFile.shared). */
+  sharedAll(): Record<string, LayoutOverlaySettings> {
+    return structuredClone(this.data.shared);
+  }
+
+  /** Puts back a layout's positions and on/off states (cancelling an edit). */
+  restore(id: string, saved: Pick<StoredLayout, "bounds" | "enabled">): boolean {
+    const layout = this.get(id);
+    if (!layout) return false;
+    layout.bounds = structuredClone(saved.bounds);
+    layout.enabled = { ...saved.enabled };
+    this.commit();
+    return true;
   }
 
   /** Renames a group (not the fallback). Returns false when nothing changed. */
@@ -482,11 +595,16 @@ export class LayoutsStore {
   forgetInstance(instanceId: string): void {
     let changed = false;
     for (const layout of this.data.layouts) {
-      if (instanceId in layout.enabled || instanceId in layout.bounds) {
+      if (instanceId in layout.enabled || instanceId in layout.bounds || instanceId in layout.own) {
         delete layout.enabled[instanceId];
         delete layout.bounds[instanceId];
+        delete layout.own[instanceId];
         changed = true;
       }
+    }
+    if (instanceId in this.data.shared) {
+      delete this.data.shared[instanceId];
+      changed = true;
     }
     if (changed) this.commit();
   }

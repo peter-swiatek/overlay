@@ -133,7 +133,7 @@ const AROUND: DriversAround = { showAll: false, around: 2, topMyClass: 3, topOth
 const ids = (rows: readonly DriverRow[]): number[] => rows.map((r) => r.carIdx);
 
 describe("leaderboardView", () => {
-  it("makes one unlabelled, uncoloured section in a single-class session", () => {
+  it("keeps a class section when there is only one class", () => {
     const frame = frameOf(
       [0, 1, 2].map((i) => ({ carIdx: i, classId: "x", position: 3 - i, classPosition: 3 - i })),
       1,
@@ -142,8 +142,7 @@ describe("leaderboardView", () => {
     const view = leaderboardView(frame, OPTS);
     expect(view.multiClass).toBe(false);
     expect(view.sections).toHaveLength(1);
-    expect(view.sections[0]?.label).toBe("");
-    expect(view.sections[0]?.colour).toBeNull();
+    expect(view.sections[0]?.label).toBe("Class");
     expect(ids(view.sections[0]?.rows ?? [])).toEqual([2, 1, 0]);
   });
 
@@ -428,6 +427,27 @@ describe("LeaderboardOverlay", () => {
     expect(stacked("last-f")).toContain('ov-name-stack__bottom">Example, M.<');
   });
 
+  it("shows the driver name only outside team events, whatever the name display", () => {
+    const frame = threeClasses(1);
+    for (const car of frame.state.cars) {
+      car.driverName = "Max Example";
+      car.teamName = "Team Name";
+    }
+    const shown = (teamRacing: boolean | null, display: string): string => {
+      frame.state.session.teamRacing = teamRacing;
+      return render(frame, { options: { "show-all": true, "name-display": display } });
+    };
+    for (const display of ["team", "driver-team", "team-over-driver"]) {
+      const solo = shown(false, display);
+      expect(solo).toContain("M. Example");
+      expect(solo).not.toContain("Team Name");
+      expect(solo).not.toContain("stacked-names");
+      expect(shown(true, display)).toContain("Team Name");
+      expect(shown(null, display)).toContain("Team Name");
+    }
+    expect(shown(true, "team-over-driver")).toContain("leaderboard--stacked-names");
+  });
+
   it("draws a class bar per class in multi-class sessions", () => {
     const html = render(threeClasses(1), ALL);
     expect(html.match(/ov-section-bar/g)).toHaveLength(3);
@@ -471,13 +491,13 @@ describe("LeaderboardOverlay", () => {
     expect(html).toContain("ov-cell--pos-fade");
   });
 
-  it("draws no class bar in a single-class session", () => {
+  it("draws the class bar in a single-class session too", () => {
     const frame = frameOf(
       [0, 1].map((i) => ({ carIdx: i, classId: "x", position: i + 1, classPosition: i + 1 })),
       0,
       false,
     );
-    expect(render(frame, ALL)).not.toContain("ov-section-bar");
+    expect(render(frame, ALL)).toContain("ov-section-bar");
   });
 
   it("marks the own row", () => {
@@ -515,7 +535,7 @@ describe("LeaderboardOverlay", () => {
   it("passes the class colour to the car number cells", () => {
     const html = render(threeClasses(1), ALL);
     expect(html).toMatch(
-      /--class-color:#33cc66[^>]*>(?:(?!<\/div><div class="ov-row)[\s\S])*ov-car-num/,
+      /--class-color:#33cc66[^>]*>(?:(?!<\/div><div class="ov-row)[\s\S])*ov-car-plate/,
     );
   });
 
@@ -703,7 +723,7 @@ describe("Leaderboard combined safety & iRating", () => {
     expect(html).not.toContain("ov-pill--lic-");
     expect(html).toContain("ov-pill--ir-tinted");
     expect(html).toContain("1.7k");
-    expect(html).toContain("var(--ov-locked-licence-b)");
+    expect(html).toContain("ov-tone--b");
   });
 
   it("shows the SR/IR column when only the SR column was chosen", () => {

@@ -57,9 +57,9 @@ describe("OverlaysForm instances", () => {
 
   it("lists added instances under their overlay with numbered or user names", () => {
     const html = render({ extra });
-    const first = html.indexOf('aria-label="Enable Test Panel"');
-    const second = html.indexOf('aria-label="Enable Test Panel 2"');
-    const third = html.indexOf('aria-label="Enable Rear view"');
+    const first = html.indexOf('aria-label="Remove Test Panel"');
+    const second = html.indexOf('aria-label="Remove Test Panel 2"');
+    const third = html.indexOf('aria-label="Remove Rear view"');
     expect(first).toBeGreaterThan(-1);
     expect(second).toBeGreaterThan(first);
     expect(third).toBeGreaterThan(second);
@@ -108,7 +108,7 @@ describe("OverlaysForm instances", () => {
 });
 
 describe("OverlaysForm lists", () => {
-  it("shows active and available lists with Enable toggles", () => {
+  it("shows active and available lists with Remove and Add buttons", () => {
     const off: OverlayManifest = {
       ...testManifest,
       id: "off",
@@ -118,8 +118,8 @@ describe("OverlaysForm lists", () => {
     const html = render({ manifests: [testManifest, off] });
     expect(html).toContain("Active overlays");
     expect(html).toContain("Available overlays");
-    expect(html).toContain('aria-label="Enable Test Panel"');
-    expect(html).toContain('aria-label="Enable Quiet One"');
+    expect(html).toContain('aria-label="Remove Test Panel"');
+    expect(html).toContain('aria-label="Add Quiet One"');
     expect(html.indexOf("Test Panel")).toBeLessThan(html.indexOf("Available overlays"));
   });
 
@@ -287,16 +287,27 @@ describe("page layout and sections", () => {
     const manifest = OVERLAY_MANIFESTS.find((m) => m.id === "leaderboard");
     if (!manifest) throw new Error("no leaderboard manifest");
     const html = render({ manifests: [manifest] });
+    const tabs = html.slice(html.indexOf('role="tablist"'));
+    const tabOrder = [">General<", ">Columns<", ">Header<", ">Layout<"].map((t) => tabs.indexOf(t));
+    expect(tabOrder.every((i) => i >= 0)).toBe(true);
+    expect([...tabOrder].sort((a, b) => a - b)).toEqual(tabOrder);
+    const body = tabs.slice(tabs.indexOf("</div>"));
     const order = [
       ">Appearance<",
       ">Visibility<",
+      "Reset to defaults",
       ">Columns<",
       ">Header<",
       ">Layout<",
-      "Reset to defaults",
-    ].map((t) => html.indexOf(t));
+    ].map((t) => body.indexOf(t));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("shows only the General tab until another is picked", () => {
+    const html = render({});
+    expect(html).toMatch(/role="tab" aria-selected="true"[^>]*>General</);
+    expect(html).toMatch(/class="ov-tab" hidden=""[^>]*>[\s\S]*?>Header</);
   });
 
   it("puts every multi setting in its own section, not in its manifest section", () => {

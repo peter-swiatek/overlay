@@ -23,6 +23,7 @@ import {
   DRIVER_FIELD_IDS,
   SHORT_LABEL,
   COMBINED_LICENCE_LABEL,
+  COMBINED_SR_CHARS,
   IRATING_CHARS,
   labelChars,
   columnFloorChars,
@@ -53,6 +54,8 @@ export interface DriverColumnContext {
   showIRatingChange?: boolean;
   /** iRating pill size: "auto" (content-sized, default), or a fixed "narrow" / "wide" width. */
   iRatingSize?: IRatingSize;
+  /** Car number look: the angled class-colour plate (default) or the compact chip (Battle Box). */
+  carNumberStyle?: "plate" | "chip";
   /** Driver cell shows the flag badge after the name (pass true while the Flag column is not shown). Default false. */
   inlineFlagBadge?: boolean;
   /** Driver cell shows PIT after the name while on pit road (pass true while the Pit lane column is not shown). Default false. */
@@ -141,7 +144,9 @@ export function driverColumns(ctx: DriverColumnContext): TableColumn<DriverRow>[
   const renderers: Record<DriverFieldId, (row: DriverRow) => ReactNode> = {
     position: (r) => count(r.position),
     "overall-position": (r) => count(r.overallPosition),
-    "car-number": (r) => <CarNumberBadge carNumber={r.carNumber} />,
+    "car-number": (r) => (
+      <CarNumberBadge carNumber={r.carNumber} variant={ctx.carNumberStyle ?? "plate"} />
+    ),
     make: (r) => (
       <MakeBadge make={r.make} tone={r.isFocus ? tones.own : tones.row} overrides={ctx.makeLogos} />
     ),
@@ -236,7 +241,10 @@ export function driverColumns(ctx: DriverColumnContext): TableColumn<DriverRow>[
   const minCharsFor = (id: DriverFieldId): number | undefined => {
     const floor = fixedIRating && id === "irating" ? IRATING_CHARS[size] : columnFloorChars(id);
     return ctx.combinedLicencePill && id === "irating"
-      ? Math.max(floor ?? 0, labelChars(COMBINED_LICENCE_LABEL))
+      ? Math.max(
+          fixedIRating ? IRATING_CHARS[size] + COMBINED_SR_CHARS : (floor ?? 0),
+          labelChars(COMBINED_LICENCE_LABEL),
+        )
       : floor;
   };
   return DRIVER_FIELD_IDS.map((id) => {
@@ -248,7 +256,10 @@ export function driverColumns(ctx: DriverColumnContext): TableColumn<DriverRow>[
       align: layout.align,
       grow: layout.grow,
       cellClassName: CELL_CLASS[id],
-      chars: fixedIRating && id === "irating" ? IRATING_CHARS[size] : (field?.chars ?? 6),
+      chars:
+        (fixedIRating && id === "irating" ? IRATING_CHARS[size] : (field?.chars ?? 6)) +
+        // The combined tag also carries the safety rating ("4.99") on the licence colour.
+        (ctx.combinedLicencePill && id === "irating" ? COMBINED_SR_CHARS : 0),
       minChars: minCharsFor(id),
       dropPriority: field?.dropPriority,
       defaultWidthPct: field?.defaultWidthPct ?? 8,

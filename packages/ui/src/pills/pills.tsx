@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { formatIRating, licenceColourVar, parseLicence } from "../format/licence";
-import { licenceTextColour, readableTextColour } from "./colour";
+import { formatIRating, parseLicence } from "../format/licence";
+import { readableTextColour } from "./colour";
 import { HELMET_PATH } from "./helmet";
 import "./pills.css";
 
@@ -41,18 +41,11 @@ export function IRatingPill({
    */
   size?: IRatingPillSize;
 }): JSX.Element {
-  const { licenceClass } = parseLicence(licence ?? null);
-  const style: CSSProperties | undefined =
-    tinted && licenceClass !== null
-      ? { background: licenceColourVar(licenceClass), color: licenceTextColour(licenceClass) }
-      : undefined;
+  const { licenceClass, safetyRating } = parseLicence(licence ?? null);
   const rounded = change === null || change === undefined ? 0 : Math.round(change);
   const showDelta = Number.isFinite(rounded) && rounded !== 0;
-  return (
-    <span
-      className={`ov-pill ov-pill--ir${size === "auto" ? "" : ` ov-pill--ir-${size}`}${style ? " ov-pill--ir-tinted" : ""}`}
-      style={style}
-    >
+  const chip = (
+    <span className={`ov-pill ov-pill--ir${size === "auto" ? "" : ` ov-pill--ir-${size}`}`}>
       <span className="ov-ir-val">{formatIRating(iRating)}</span>
       {size === "wide" ? (
         <span
@@ -74,6 +67,19 @@ export function IRatingPill({
           </span>
         )
       )}
+    </span>
+  );
+  if (!tinted || licenceClass === null) return chip;
+  // Combined SR/IR: the safety rating on the licence colour, joined to the iRating tag.
+  const tone = licenceClass === "P" ? "pro" : licenceClass.toLowerCase();
+  const sr = safetyRating === null ? licenceClass : safetyRating.toFixed(2);
+  return (
+    <span
+      className={`ov-pill-pair ov-pill--ir-tinted ov-tone--${tone}`}
+      aria-label={`Licence ${licenceClass} ${sr}`}
+    >
+      <span className="ov-pair-sr">{sr}</span>
+      {chip}
     </span>
   );
 }
@@ -104,8 +110,25 @@ export function FlagBadge({ kind }: { kind: FlagBadgeKind }): JSX.Element {
   return <span className={`ov-badge-flag ov-badge-flag--${kind}`}>{FLAG_LABELS[kind]}</span>;
 }
 
-export function CarNumberBadge({ carNumber }: { carNumber: string | null }): JSX.Element {
-  return <span className="ov-car-num">{carNumber === null ? "--" : carNumber}</span>;
+/**
+ * Car number. "chip": dark chip with a class-coloured left border. "plate" (Leaderboard, Relative):
+ * class-coloured bar, dark plate angled off on the right at the class header's slant, the number in
+ * the class colour in Chakra Petch bold italic, whatever font the user picked.
+ */
+export function CarNumberBadge({
+  carNumber,
+  variant = "chip",
+}: {
+  carNumber: string | null;
+  variant?: "chip" | "plate";
+}): JSX.Element {
+  const text = carNumber === null ? "--" : carNumber;
+  if (variant === "chip") return <span className="ov-car-num">{text}</span>;
+  return (
+    <span className="ov-car-plate">
+      {text.length > 2 ? <span className="ov-car-plate__num--long">{text}</span> : text}
+    </span>
+  );
 }
 
 export function ClassBadge({ name, colour }: { name: string; colour: string | null }): JSX.Element {

@@ -4,6 +4,7 @@ import type { OverlayInstanceSettings, OverlayManifest } from "../contract";
 import type { SimName } from "@overlay/sim-core/types";
 import {
   COMBINED_LICENCE_LABEL,
+  COMBINED_SR_CHARS,
   IRATING_CHANGE_KEY,
   combineLicenceFields,
   labelChars,
@@ -29,7 +30,8 @@ export function iRatingSizeFor(
 
 /**
  * FitColumns for a table manifest, matching what driverColumns gives DataTable (grow = driver).
- * `combinedLicence`: the iRating column carries the "SR/IR" header, so its floor covers it.
+ * `combinedLicence`: the iRating column carries the "SR/IR" header, so its floor covers it, and
+ * is wider by the safety rating in the combined tag.
  */
 export function fitColumnsFor(
   manifest: OverlayManifest,
@@ -38,13 +40,15 @@ export function fitColumnsFor(
 ): FitColumn[] {
   const size = iRatingSizeFor(manifest, settings);
   return manifest.fields.map((def) => {
-    const chars = def.id === "irating" && size !== "auto" ? IRATING_CHARS[size] : (def.chars ?? 6);
+    let chars = def.id === "irating" && size !== "auto" ? IRATING_CHARS[size] : (def.chars ?? 6);
     let minChars =
       def.id === "irating" && size !== "auto"
         ? IRATING_CHARS[size]
         : (columnFloorChars(def.id) ?? def.minChars);
     if (combinedLicence && def.id === "irating") {
-      minChars = Math.max(minChars ?? chars, labelChars(COMBINED_LICENCE_LABEL));
+      const floor = size === "auto" ? (minChars ?? chars) : IRATING_CHARS[size] + COMBINED_SR_CHARS;
+      minChars = Math.max(floor, labelChars(COMBINED_LICENCE_LABEL));
+      chars += COMBINED_SR_CHARS;
     }
     return {
       id: def.id,

@@ -21,122 +21,148 @@
   text-box: trim-both cap alphabetic;
 }
 
-/* Two-tone licence pill: solid letter cap, dark tinted safety-rating body. */
+/* Licence tag: a solid tab in the licence colour with the letter, running straight into a dark body
+   tinted with the same colour that holds the safety rating. */
 .ov-pill--lic-a,
 .ov-pill--lic-b,
 .ov-pill--lic-c,
 .ov-pill--lic-d,
 .ov-pill--lic-r,
 .ov-pill--lic-pro {
+  gap: 0;
+  height: 1.6em;
   padding: 0;
+  border-radius: 3px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--lic-color) 82%, rgba(255, 255, 255, 0.25));
-  background: color-mix(in srgb, var(--lic-color) 38%, #070b14);
+  background: color-mix(in srgb, var(--lic-color) 24%, #14151a);
   color: #ffffff;
 }
 
-.ov-pill--lic-a {
+/* Text on the solid licence colour: white, dark on the yellow and orange licences. */
+.ov-lic-ltr,
+.ov-pair-sr {
+  background: var(--lic-color);
+  color: #ffffff;
+}
+
+.ov-pill--lic-c .ov-lic-ltr,
+.ov-pill--lic-d .ov-lic-ltr,
+.ov-tone--c .ov-pair-sr,
+.ov-tone--d .ov-pair-sr {
+  color: #0b0d12;
+}
+
+.ov-pill--lic-a,
+.ov-tone--a {
   --lic-color: var(--ov-locked-licence-a);
 }
-.ov-pill--lic-b {
+.ov-pill--lic-b,
+.ov-tone--b {
   --lic-color: var(--ov-locked-licence-b);
 }
-.ov-pill--lic-c {
+.ov-pill--lic-c,
+.ov-tone--c {
   --lic-color: var(--ov-locked-licence-c);
 }
-.ov-pill--lic-d {
+.ov-pill--lic-d,
+.ov-tone--d {
   --lic-color: var(--ov-locked-licence-d);
 }
-.ov-pill--lic-r {
+.ov-pill--lic-r,
+.ov-tone--r {
   --lic-color: var(--ov-locked-licence-r);
 }
-.ov-pill--lic-pro {
-  --lic-color: var(--ov-locked-licence-pro);
+/* The Pro colour is near-black and would vanish on a dark overlay: a slate fill instead. */
+.ov-pill--lic-pro,
+.ov-tone--pro {
+  --lic-color: #4b5563;
 }
 
 .ov-lic-ltr,
 .ov-lic-num {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   height: 100%;
-  font-weight: 800;
   /* The text here is an anonymous flex item, which text-box cannot trim: nudge it down by the
      same amount instead (half the line box's extra room below the baseline). */
   box-sizing: border-box;
   padding-top: 0.16em;
 }
 
-/* The cap is a fixed-width box with the letter centred in it, plus a small left bias for the
-   rounded end. "Pro" grows past the minimum width. */
 .ov-lic-ltr {
-  box-sizing: border-box;
-  min-width: 1.62em;
-  padding-inline: 0.44em 0.34em;
   justify-content: center;
-  text-align: center;
-  background: var(--lic-color);
-  color: #ffffff;
-}
-
-.ov-pill--lic-c .ov-lic-ltr,
-.ov-pill--lic-d .ov-lic-ltr {
-  color: #0b0d12;
+  width: 1.45em;
+  font-weight: 800;
 }
 
 .ov-lic-num {
-  padding-inline: 0.4em 0.5em;
-  color: #ffffff;
+  padding-right: 0.4em;
+  padding-left: 0.4em;
+  font-weight: 700;
 }
 
-/* iRating capsule: light body, optional projected change with a direction triangle. */
+/* iRating tag: a light see-through tile, so it takes on the row's colour; optional projected change
+   with a direction triangle. */
 .ov-pill--ir {
-  gap: 0.2em;
-  padding: 0 0.56em;
-  border: 1px solid rgba(15, 23, 42, 0.2);
-  background: #f4f6fa;
-  color: #11141c;
-  font-weight: 800;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  gap: 0.35em;
+  height: 1.6em;
+  padding: 0 0.45em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ov-text) 12%, transparent);
+  color: var(--ov-text);
 }
 
 .ov-ir-val {
-  color: #11141c;
-  font-weight: 800;
+  font-weight: 700;
 }
 
-/* Fixed sizes: the pill never resizes with the value or the change (tabular numerals). */
+/* Fixed sizes: the tag never resizes with the value or the change (tabular numerals). */
 .ov-pill--ir-narrow {
-  width: 4.2em;
+  width: 4.6em;
   padding: 0;
 }
 
 /* Just fits "10.4k" plus a 3-digit change; the change block keeps its width when empty. */
+/* The value and the change sit together, centred in the fixed width (no wide gap between them
+   when the value is short). */
 .ov-pill--ir-wide {
-  width: 6.2em;
-  padding: 0 0.4em;
-  gap: 0;
-  justify-content: space-between;
+  width: 6.5em;
+  padding: 0 0.3em;
+  gap: 0.3em;
+  justify-content: center;
 }
 
-.ov-pill--ir-wide .ov-ir-val {
-  text-align: left;
+.ov-ir-delta--fixed:empty {
+  display: none;
 }
 
-.ov-ir-delta--fixed {
+/* Combined SR/IR: the safety rating on the licence colour, running straight into the iRating tag. */
+.ov-pill-pair {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  border-radius: 3px;
+  overflow: hidden;
+  font-size: 0.82em;
+  white-space: nowrap;
+}
+
+.ov-pill-pair > .ov-pill {
+  font-size: 1em;
+}
+
+.ov-pair-sr {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
   box-sizing: border-box;
-  width: 2.6em;
-  justify-content: flex-end;
+  padding: 0.16em 0.45em 0;
 }
 
-/* Combined licence pill: the inline licence colours replace the light body. */
-.ov-pill--ir-tinted {
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.ov-pill--ir-tinted .ov-ir-val {
-  color: inherit;
+.ov-pill-pair > .ov-pill--ir {
+  border-radius: 0;
 }
 
 .ov-ir-delta {
@@ -150,17 +176,11 @@
 }
 
 .ov-ir-delta--up {
-  color: #237a30;
+  color: var(--ov-locked-gain);
 }
 
 .ov-ir-delta--down {
-  color: #c92a2a;
-}
-
-/* On the licence colour the green / red change is unreadable: it takes the pill's readable text
-   colour, and the triangle alone gives the direction. */
-.ov-pill--ir-tinted .ov-ir-delta {
-  color: inherit;
+  color: var(--ov-locked-loss);
 }
 
 .ov-ir-tri {
@@ -249,6 +269,40 @@
   font-size: 0.86em;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* Car number plate: a class-colour bar, a small gap, then a dark plate whose right edge angles off at
+   the class header tab's slant (0.205 of the height, table.css). The number takes the class colour
+   and is locked to Chakra Petch bold italic. */
+.ov-car-plate {
+  --plate-h: 1.3em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 2.65em;
+  height: var(--plate-h);
+  padding: 0 calc(var(--plate-h) * 0.205 + 0.1em) 0 calc(5px + 0.1em);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--plate-h) * 0.205) 100%, 0 100%);
+  background: linear-gradient(
+    90deg,
+    var(--class-color, var(--ov-text-muted)) 0 3px,
+    transparent 3px 5px,
+    rgba(5, 6, 8, 0.9) 5px
+  );
+  color: var(--class-color, var(--ov-text));
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 1.1em;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Three digits: slightly smaller, so every plate keeps the same width. */
+.ov-car-plate__num--long {
+  font-size: 0.9em;
 }
 
 .ov-pill--plain {
