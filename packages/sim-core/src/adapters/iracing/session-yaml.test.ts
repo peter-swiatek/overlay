@@ -561,3 +561,55 @@ describe("parseSessionYaml sector boundaries (SplitTimeInfo)", () => {
     ]);
   });
 });
+
+describe("parseSessionYaml results positions", () => {
+  const withResults = (lines: string[]): string =>
+    yamlWithDrivers(driver(1, { UserName: "A" })).replace(
+      "   SessionType: Race",
+      ["   SessionType: Race", ...lines].join("\n"),
+    );
+  const results = (lines: string[]) => parseSessionYaml(withResults(lines)).sessions[0]?.results;
+
+  it("reads best, last and completed laps per car, with -1 as none", () => {
+    expect(
+      results([
+        "   ResultsPositions:",
+        "   - Position: 1",
+        "     CarIdx: 3",
+        "     FastestTime: 91.2345",
+        "     LastTime: 92.5000",
+        "     LapsComplete: 7",
+        "   - Position: 2",
+        "     CarIdx: 0",
+        "     FastestTime: -1.0000",
+        "     LastTime: -1.0000",
+        "     LapsComplete: 0",
+      ]),
+    ).toEqual([
+      { carIdx: 3, bestLapS: 91.2345, lastLapS: 92.5, lapsComplete: 7 },
+      { carIdx: 0, bestLapS: null, lastLapS: null, lapsComplete: 0 },
+    ]);
+  });
+
+  it("gives an empty list when missing or without a value", () => {
+    expect(results([])).toEqual([]);
+    expect(results(["   ResultsPositions:"])).toEqual([]);
+    expect(results(["   ResultsPositions:", "   ResultsFastestLap:"])).toEqual([]);
+  });
+
+  it("skips malformed rows and values", () => {
+    expect(results(["   ResultsPositions: none"])).toEqual([]);
+    expect(
+      results([
+        "   ResultsPositions:",
+        "   - Position: 1",
+        "     FastestTime: 91.0000",
+        "   - CarIdx: -1",
+        "   - CarIdx: x",
+        "   - CarIdx: 2",
+        "     FastestTime: fast",
+        "     LapsComplete: -1",
+      ]),
+    ).toEqual([{ carIdx: 2, bestLapS: null, lastLapS: null, lapsComplete: null }]);
+  });
+});

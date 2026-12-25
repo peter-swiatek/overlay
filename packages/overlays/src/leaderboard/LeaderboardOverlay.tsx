@@ -54,7 +54,7 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
   const tagsMode = readDriverTagsMode(settings);
 
   const previous = useRef<LeaderboardView | null>(null);
-  const { view, header, sim, soloRacing } = useTelemetry((frame) => {
+  const { view, header, sim, soloRacing, race } = useTelemetry((frame) => {
     const next = reuseView(
       previous.current,
       leaderboardView(frame, {
@@ -80,6 +80,7 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
       view: next,
       sim: frame?.state.sim ?? null,
       soloRacing: frame?.state.session.teamRacing === false,
+      race: frame?.state.session.type === "race",
       header: sessionHeader ? infoItems(frame, headerIds, infoContext) : [],
     };
   }, 5);
@@ -115,7 +116,8 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
         gapMode: "standings",
         showIRatingChange: iRatingChange,
         iRatingSize: iRatingChange ? "wide" : "narrow",
-        pitInLastLap: true,
+        // Outside races the last lap stays readable for a car in the pits.
+        pitInLastLap: race,
         inlineFlagBadge,
         // No PIT tag after the name: a car off track has its name greyed out instead.
         inlinePitBadge: false,
@@ -136,6 +138,7 @@ export function LeaderboardOverlay({ settings }: OverlayProps) {
       table.gapDecimals,
       table.lapDecimals,
       iRatingChange,
+      race,
     ],
   );
   const gapRows = useMemo(() => new Set(view.afterGap), [view.afterGap]);

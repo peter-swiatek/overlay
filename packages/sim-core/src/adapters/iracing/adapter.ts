@@ -19,7 +19,12 @@ import {
   type Vec3,
 } from "../../model/sim-state";
 import { IracingDecoder, type VarReader } from "./decoder";
-import type { IracingDriver, IracingSessionEntry, IracingSessionInfo } from "./session-yaml";
+import type {
+  IracingCarResult,
+  IracingDriver,
+  IracingSessionEntry,
+  IracingSessionInfo,
+} from "./session-yaml";
 
 /** iRacing's "no limit" markers. */
 const LAPS_UNLIMITED = 32767;
@@ -77,8 +82,33 @@ const CAR_LEFT_RIGHT: Record<number, CarLeftRight> = {
 
 type Corner = "LF" | "RF" | "LR" | "RR";
 
-/** Turns one irsdk var buffer (plus the parsed session info) into a {@link SimState}. */
+/** The session results print times with 4 decimals. */
+const RESULT_TIME_TOLERANCE_S = 0.0002;
+/** A session clock this far behind its high-water mark means a replay seek. */
+const CLOCK_REWIND_S = 1;
+
+/** A car's lap times as last seen while it was in the world. */
+interface SeenLaps {
+  lastLapS: number | null;
+  bestLapS: number | null;
+  lapsCompleted: number | null;
+}
+
+/**
+ * Turns one irsdk var buffer (plus the parsed session info) into a {@link SimState}.
+ *
+ * iRacing drops a car's last and best lap as soon as it leaves the world (the driver is back in
+ * the garage), so the adapter remembers them per car and also reads the session results. Use one
+ * adapter for a stream of ticks.
+ */
 export class IracingAdapter {
+  private readonly seen = new Map<number, SeenLaps>();
+  private sessionNum: number | null = null;
+  private sessionId: number | null = null;
+  private clockS: number | null = null;
+  private resultsEntry: IracingSessionEntry | undefined;
+  private results = new Map<number, IracingCarResult>();
+
   constructor(private readonly decoder: IracingDecoder) {}
 
   static fromHeaderBytes(bytes: Uint8Array): IracingAdapter {
@@ -109,9 +139,82 @@ export class IracingAdapter {
     };
     state.flags = flags(r.number("SessionFlags"));
     state.cars = buildCars(r, info, state.playerCarIdx);
+    this.keepLapTimes(state.cars, r, state.tickTimeS, info);
     fillPlayer(state, r, info);
     return state;
   }
+
+  /** Remembers the lap times of cars in the world and restores those of cars that have left. */
+  private keepLapTimes(
+    cars: Car[],
+    r: VarReader,
+    timeS: number | null,
+    info: IracingSessionInfo | null,
+  ): void {
+    const sessionNum = r.number("SessionNum");
+    // Tells two events apart when the same adapter goes on from one to the next.
+    const sessionId = r.number("SessionUniqueID");
+    const rewound = timeS !== null && this.clockS !== null && timeS < this.clockS - CLOCK_REWIND_S;
+    if (sessionNum !== this.sessionNum || sessionId !== this.sessionId || rewound) {
+      this.seen.clear();
+      this.sessionId = sessionId;
+      this.sessionNum = sessionNum;
+      this.clockS = timeS;
+    } else if (timeS !== null && (this.clockS === null || timeS > this.clockS)) {
+      this.clockS = timeS;
+    }
+    const entry = findSession(info, sessionNum);
+    if (entry !== this.resultsEntry) {
+      this.resultsEntry = entry;
+      this.results = new Map(entry?.results?.map((x) => [x.carIdx, x]));
+    }
+    for (const car of cars) {
+      // An unknown surface says nothing: the live values stand.
+      if (car.trackSurface === null) continue;
+      const seen = this.seen.get(car.carIdx);
+      if (car.trackSurface === "notInWorld") {
+        const result = this.results.get(car.carIdx);
+        car.lastLapS = awayLastLap(seen, result);
+        car.bestLapS = awayBestLap(seen?.bestLapS ?? null, result?.bestLapS ?? null);
+      } else if (seen === undefined) {
+        const { lastLapS, bestLapS, lapsCompleted } = car;
+        this.seen.set(car.carIdx, { lastLapS, bestLapS, lapsCompleted });
+      } else {
+        seen.lastLapS = car.lastLapS;
+        seen.bestLapS = car.bestLapS;
+        seen.lapsCompleted = car.lapsCompleted;
+      }
+    }
+  }
+}
+
+/**
+ * The results win once they have caught up with the laps seen; until then a seen null (an invalid
+ * lap) stands.
+ */
+function awayLastLap(
+  seen: SeenLaps | undefined,
+  result: IracingCarResult | undefined,
+): number | null {
+  if (result === undefined) return seen?.lastLapS ?? null;
+  if (seen === undefined) return result.lastLapS;
+  const caughtUp = result.lapsComplete !== null && result.lapsComplete >= (seen.lapsCompleted ?? 0);
+  return caughtUp ? preferSeen(seen.lastLapS, result.lastLapS) : seen.lastLapS;
+}
+
+function awayBestLap(seen: number | null, result: number | null): number | null {
+  if (seen === null) return result;
+  if (result === null) return seen;
+  return preferSeen(seen, Math.min(seen, result));
+}
+
+/**
+ * The exact seen number when the other only differs by the results' rounding: a changed last lap
+ * reads as a new lap downstream.
+ */
+function preferSeen(seen: number | null, other: number | null): number | null {
+  if (seen === null || other === null) return other;
+  return Math.abs(seen - other) <= RESULT_TIME_TOLERANCE_S ? seen : other;
 }
 
 function fillSession(state: SimState, r: VarReader, info: IracingSessionInfo | null): void {
