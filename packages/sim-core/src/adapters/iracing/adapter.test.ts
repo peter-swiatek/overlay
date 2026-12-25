@@ -1,6 +1,8 @@
 import { createReadStream } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { describe, expect, it } from "vitest";
+import { StandingsTracker } from "../../calc/standings";
+import { mkInputs } from "../../calc/standings/testHelpers";
 import { RecordKind } from "../../fixtures/format";
 import { FixtureReader } from "../../fixtures/reader";
 import { emptyFlags, isSimState, type SimState } from "../../model/sim-state";
@@ -322,6 +324,7 @@ describe("IracingAdapter on synthetic buffers", () => {
   const vars: SyntheticVar[] = [
     { name: "SessionTime", type: VarType.Double },
     { name: "SessionNum", type: VarType.Int },
+    { name: "SessionUniqueID", type: VarType.Int },
     { name: "SessionState", type: VarType.Int },
     { name: "SessionFlags", type: VarType.Bitfield },
     { name: "SessionTimeRemain", type: VarType.Double },
@@ -622,6 +625,150 @@ describe("IracingAdapter on synthetic buffers", () => {
     expect(out.player.gear).toBeNull();
     expect(out.cars[0]?.isOnTrack).toBe(false);
     expect(run({ FuelLevel: 12.5 }).player.fuelL).toBe(12.5);
+  });
+
+  describe("lap times of a car that has left the world", () => {
+    // Car 1 is the only driver in the session info. 91.2345678 is not exact in 4 decimals.
+    const LAST = Math.fround(92.3456789);
+    const BEST = Math.fround(91.2345678);
+    const onTrack = {
+      CarIdxTrackSurface: [-1, 3, 3, -1],
+      CarIdxLapCompleted: [-1, 5, 5, -1],
+      CarIdxLastLapTime: [-1, LAST, 93, -1],
+      CarIdxBestLapTime: [-1, BEST, 92, -1],
+    };
+    const away = {
+      CarIdxTrackSurface: [-1, -1, 3, -1],
+      CarIdxLapCompleted: [-1, -1, 5, -1],
+      CarIdxLastLapTime: [-1, -1, 93, -1],
+      CarIdxBestLapTime: [-1, -1, 92, -1],
+    };
+    const result = (bestLapS: number | null, lastLapS: number | null, lapsComplete = 5) => ({
+      carIdx: 1,
+      bestLapS,
+      lastLapS,
+      lapsComplete,
+    });
+    const withResults = (...bySession: ReturnType<typeof result>[]): IracingSessionInfo => ({
+      ...info,
+      sessions: info.sessions.map((s, i) => ({
+        ...s,
+        results: bySession[i] === undefined ? [] : [bySession[i]],
+      })),
+    });
+
+    /** A fresh adapter each time: it remembers cars between ticks. */
+    function ticks() {
+      const own = IracingAdapter.fromHeaderBytes(layout.header);
+      return (values: Record<string, number | number[]>, i: IracingSessionInfo = info) => {
+        const s = own.toSimState(layout.buffer({ ...base, ...values }), i);
+        const me = s.cars.find((c) => c.carIdx === 1);
+        return { lastLapS: me?.lastLapS, bestLapS: me?.bestLapS };
+      };
+    }
+
+    it("keeps the times it saw while the car was there", () => {
+      const tick = ticks();
+      tick(onTrack);
+      expect(tick(away)).toEqual({ lastLapS: LAST, bestLapS: BEST });
+      expect(tick(away)).toEqual({ lastLapS: LAST, bestLapS: BEST });
+    });
+
+    it("keeps the exact number when the YAML only differs by rounding", () => {
+      const tick = ticks();
+      tick(onTrack);
+      expect(tick(away, withResults(result(91.2346, 92.3457)))).toStrictEqual({
+        lastLapS: LAST,
+        bestLapS: BEST,
+      });
+    });
+
+    it("takes the session results for a car it never saw", () => {
+      expect(ticks()(away, withResults(result(91.2346, 92.3457)))).toEqual({
+        lastLapS: 92.3457,
+        bestLapS: 91.2346,
+      });
+    });
+
+    it("keeps the seen last lap while the results lag behind", () => {
+      const tick = ticks();
+      tick(onTrack);
+      expect(tick(away, withResults(result(91.9, 94, 4)))).toEqual({
+        lastLapS: LAST,
+        bestLapS: BEST,
+      });
+      // An invalid last lap stays unset.
+      const invalid = ticks();
+      invalid({ ...onTrack, CarIdxLastLapTime: [-1, -1, 93, -1] });
+      expect(invalid(away, withResults(result(91.9, 94, 4))).lastLapS).toBeNull();
+    });
+
+    it("takes newer results", () => {
+      const tick = ticks();
+      tick(onTrack);
+      expect(tick(away, withResults(result(90.5, 90.5, 6)))).toEqual({
+        lastLapS: 90.5,
+        bestLapS: 90.5,
+      });
+    });
+
+    it("ignores another session's results", () => {
+      const other = withResults(result(null, null), result(90.5, 90.5, 9));
+      expect(ticks()(away, other)).toEqual({ lastLapS: null, bestLapS: null });
+    });
+
+    it("forgets on a session change", () => {
+      const tick = ticks();
+      tick(onTrack);
+      expect(tick({ ...away, SessionNum: 1 })).toEqual({ lastLapS: null, bestLapS: null });
+    });
+
+    it("forgets when another event starts with the same session number", () => {
+      const tick = ticks();
+      tick({ ...onTrack, SessionUniqueID: 2 });
+      expect(tick({ ...away, SessionUniqueID: 9, SessionTime: 500 })).toEqual({
+        lastLapS: null,
+        bestLapS: null,
+      });
+    });
+
+    it("forgets when the session clock goes back, also in small steps", () => {
+      const seek = ticks();
+      seek(onTrack);
+      expect(seek({ ...away, SessionTime: 100 }).bestLapS).toBe(BEST);
+      expect(seek({ ...away, SessionTime: 50 }).bestLapS).toBeNull();
+      const rewind = ticks();
+      rewind(onTrack);
+      rewind({ ...away, SessionTime: 99.9 });
+      expect(rewind({ ...away, SessionTime: 99.2 }).bestLapS).toBeNull();
+    });
+
+    it("leaves unset times unknown while the car is in the world", () => {
+      const tick = ticks();
+      tick(onTrack);
+      const unset = { ...onTrack, ...{ CarIdxLastLapTime: [-1, -1, 93, -1] } };
+      expect(
+        tick(
+          { ...unset, CarIdxBestLapTime: [-1, -1, 92, -1] },
+          withResults(result(91.2346, 92.3457)),
+        ),
+      ).toEqual({ lastLapS: null, bestLapS: null });
+    });
+
+    it("keeps the qualifying gap to a class leader who has left the world", () => {
+      const own = IracingAdapter.fromHeaderBytes(layout.header);
+      const quali: IracingSessionInfo = {
+        ...info,
+        sessions: [{ ...info.sessions[0]!, typeName: "Lone Qualify", type: "qualifying" }],
+        drivers: [info.drivers[0]!, { ...info.drivers[0]!, carIdx: 2 }],
+      };
+      const values = { CarIdxPosition: [0, 1, 2, 0], CarIdxClassPosition: [0, 1, 2, 0] };
+      const tracker = new StandingsTracker();
+      own.toSimState(layout.buffer({ ...base, ...onTrack, ...values }), quali);
+      const state = own.toSimState(layout.buffer({ ...base, ...away, ...values }), quali);
+      const entry = tracker.next(state, mkInputs())?.entries.find((e) => e.carIdx === 2);
+      expect(entry?.gapToClassLeader?.seconds).toBeCloseTo(92 - BEST, 4);
+    });
   });
 
   it("maps tyre corners, treating all-zero data as absent", () => {

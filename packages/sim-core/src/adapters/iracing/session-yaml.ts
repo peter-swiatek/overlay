@@ -24,6 +24,18 @@ export interface IracingSessionEntry {
   timeLimitS: number | null;
   /** SessionInfo Sessions[].SessionTrackRubberState, e.g. "moderate usage"; null when missing. */
   trackRubberState?: string | null;
+  // Optional so session entries built by hand elsewhere keep compiling.
+  /** SessionInfo Sessions[].ResultsPositions; lags the live values by a few seconds. */
+  results?: IracingCarResult[];
+}
+
+export interface IracingCarResult {
+  carIdx: number;
+  /** FastestTime; null when there is none. */
+  bestLapS: number | null;
+  /** LastTime; null when there is none. */
+  lastLapS: number | null;
+  lapsComplete: number | null;
 }
 
 export interface IracingDriver {
@@ -220,6 +232,23 @@ function extractSession(s: Dict): IracingSessionEntry | null {
     lapsLimit: int(s["SessionLaps"]),
     timeLimitS: quantity(str(s["SessionTime"]))?.value ?? null,
     trackRubberState: str(trimmed(s["SessionTrackRubberState"])),
+    results: asArray(s["ResultsPositions"]).flatMap((row) => {
+      const parsed = extractResult(asDict(row));
+      return parsed === null ? [] : [parsed];
+    }),
+  };
+}
+
+/** Times of -1 (none) are null; a row without a car is dropped. */
+function extractResult(row: Dict): IracingCarResult | null {
+  const carIdx = int(row["CarIdx"]);
+  if (carIdx === null || carIdx < 0) return null;
+  const laps = int(row["LapsComplete"]);
+  return {
+    carIdx,
+    bestLapS: positive(row["FastestTime"]),
+    lastLapS: positive(row["LastTime"]),
+    lapsComplete: laps === null || laps < 0 ? null : laps,
   };
 }
 

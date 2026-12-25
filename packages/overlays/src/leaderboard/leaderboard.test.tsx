@@ -685,11 +685,26 @@ describe("LeaderboardOverlay restyle", () => {
     expect(html).toContain("font-weight:700");
   });
 
-  it("reads IN PIT in the Last lap cell for a pit-road car", () => {
+  it("reads IN PIT in the Last lap cell for a pit-road car in a race", () => {
     const { frame, car } = setup();
+    frame.state.session.type = "race";
     car(2).onPitRoad = true;
     expect(render(frame, ALL)).toContain("IN PIT");
   });
+
+  it.each(["qualifying", "practice", null] as const)(
+    "keeps the last lap of a pit-road car when the session is %s",
+    (type) => {
+      const { frame, car } = setup();
+      frame.state.session.type = type;
+      car(2).onPitRoad = true;
+      car(2).lastLapS = 92.345;
+      const html = render(frame, ALL);
+      expect(html).not.toContain("IN PIT");
+      expect(html).toContain("1:32.345");
+      expect(html).toContain("ov-lb-off-track");
+    },
+  );
 
   it("writes an empty data-hidden-columns on the root when nothing is measured", () => {
     expect(render(threeClasses(1), ALL)).toContain('data-hidden-columns=""');
